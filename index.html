@@ -9,18 +9,22 @@
     <!-- ==========================================
          ONESIGNAL PUSH NOTIFICATION SETUP
          ========================================== -->
-    <!-- 
-    নিচের কোডগুলোর কমেন্ট (<!--) সরিয়ে দিন এবং "YOUR_ONESIGNAL_APP_ID" এর জায়গায় আপনার আইডি বসান।
+    <script>
+      /* ====== আপনাকে শুধু এই দুটো বসাতে হবে ====== */
+      window.APP_CONFIG = {
+        ONESIGNAL_APP_ID: "184f32d7-0657-44d7-b071-02bea4758d6b",
+        WORKER_URL: "https://YOUR-WORKER.workers.dev"
+      };
+    </script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       OneSignalDeferred.push(async function(OneSignal) {
-        await OneSignal.init({
-          appId: "YOUR_ONESIGNAL_APP_ID",
-        });
+        if (String(APP_CONFIG.ONESIGNAL_APP_ID).startsWith("YOUR_")) return;
+        await OneSignal.init({ appId: APP_CONFIG.ONESIGNAL_APP_ID, notifyButton: { enable: false }, allowLocalhostAsSecureOrigin: true });
+        window.__os = OneSignal;
       });
     </script>
-    -->
 
     <!-- FontAwesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -740,6 +744,58 @@
             justify-content: center;
             color: var(--text-secondary);
             font-size: 2rem;
+        }
+
+        /* Tutorial video card */
+        .video-card {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 28px 0 8px;
+            padding: 18px 20px;
+            border-radius: 18px;
+            border: 1px solid var(--border-color);
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.08), rgba(37, 99, 235, 0.08));
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+        }
+        .video-card-icon {
+            flex: 0 0 52px;
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #fff;
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 6px 14px rgba(239, 68, 68, 0.35);
+        }
+        .video-card-icon.tg { background: linear-gradient(135deg, #38bdf8, #0284c7); box-shadow: 0 6px 14px rgba(2, 132, 199, 0.35); }
+        .video-card-icon.fb { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 6px 14px rgba(29, 78, 216, 0.35); }
+        .video-card-text { flex: 1; min-width: 0; }
+        .video-card-title { font-weight: 700; font-size: 1.05rem; color: var(--text-primary); }
+        .video-card-note { font-size: 0.88rem; color: var(--text-secondary); margin-top: 3px; line-height: 1.5; }
+        .video-card-btn {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 22px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            text-decoration: none;
+            color: #fff;
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 6px 14px rgba(239, 68, 68, 0.3);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .video-card-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(239, 68, 68, 0.4); }
+        @media (max-width: 600px) {
+            .video-card { flex-direction: column; align-items: stretch; text-align: center; }
+            .video-card-icon { align-self: center; }
+            .video-card-btn { justify-content: center; }
         }
 
         .app-description {
@@ -2176,9 +2232,14 @@
             );
         }
 
+        // An app is paid if it is in the Premium category OR has a price above 0 (any category)
+        function isPaidApp(app) {
+            return app?.category === 'premium' || Number(app?.price) > 0;
+        }
+
         function getAppPricing(app, purchaseState = currentAppPurchaseState) {
-            const originalPrice = Math.max(0, Number(app?.price || 150));
-            const discountApplied = app?.category === 'premium' &&
+            const originalPrice = Math.max(0, Number(app?.price || (app?.category === 'premium' ? 150 : 0)));
+            const discountApplied = isPaidApp(app) &&
                 Boolean(purchaseState?.hasPreviousPurchase) &&
                 !Boolean(purchaseState?.hasCurrentPurchase);
             const discountAmount = discountApplied ? Math.round(originalPrice * 0.20) : 0;
@@ -2268,6 +2329,7 @@
             setupAuthListeners();
             fetchAppsFromFirebase();
             listenCategoryDialogs();
+            listenMaintenance();
         });
 
         // --- THEME ---
@@ -2395,9 +2457,9 @@
                     btn.style.color = '#7c3aed';
                 }
 
-                if (app.category === 'premium') {
+                if (isPaidApp(app)) {
                     btn.classList.add('btn-premium');
-                    if (versionBadgeText !== 'UPDATE') btn.textContent = 'Premium';
+                    if (versionBadgeText !== 'UPDATE') btn.textContent = app.category === 'premium' ? 'Premium' : 'Buy';
 
                     if (app.price && parseInt(app.price) > 0) {
                         priceBadge.textContent = `৳${app.price}`;
@@ -2471,6 +2533,24 @@
             } catch (e) {
                 return '';
             }
+        }
+
+        function listenMaintenance() {
+            const { doc, onSnapshot } = window.firestoreDB;
+            onSnapshot(doc(window.firebaseDb, "settings", "maintenance"), (snap) => {
+                const m = snap.exists() ? snap.data() : {};
+                let el = document.getElementById('maintenance-overlay');
+                if (!m.enabled) { if (el) el.remove(); document.body.style.overflow = ''; return; }
+                if (!el) {
+                    el = document.createElement('div');
+                    el.id = 'maintenance-overlay';
+                    el.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;color:#fff;background:linear-gradient(160deg,#0b1437,#1e1b4b 60%,#0b1437);font-family:inherit;';
+                    document.body.appendChild(el);
+                }
+                const msg = String(m.message || 'We are updating the store. Please come back soon!').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                el.innerHTML = `<div style="font-size:4rem;margin-bottom:10px;">🛠️</div><h1 style="font-size:clamp(1.6rem,6vw,2.6rem);margin-bottom:12px;">Under Maintenance</h1><p style="max-width:460px;opacity:.8;line-height:1.7;">${msg}</p>`;
+                document.body.style.overflow = 'hidden';
+            }, (e) => console.warn("Maintenance not available:", e));
         }
 
         function listenCategoryDialogs() {
@@ -2599,7 +2679,7 @@
                     Boolean(purchaseState.downloadedFileUrl && app.fileUrl &&
                         purchaseState.downloadedFileUrl !== app.fileUrl);
             }
-            if (currentUser && app.category === 'premium') {
+            if (currentUser && isPaidApp(app)) {
                 try {
                     const {
                         collection,
@@ -2668,13 +2748,13 @@
                 `<span class="update-kicker"><i class="fa-solid fa-sparkles"></i> ${updateBadgeText}</span>` :
                 '';
 
-            if (app.category === 'premium') {
+            if (isPaidApp(app)) {
                 if (purchaseState.hasCurrentPurchase) {
                     actionBtnHTML = `<button class="btn-primary btn-main-action" onclick="downloadAppById('${app.id}')"><i class="fa-solid fa-download"></i> Download Latest</button>`;
                 } else if (purchaseState.hasPreviousPurchase) {
                     actionBtnHTML = `<button class="btn-primary btn-main-action update-action" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);" onclick="openPaymentGateway('${app.id}')"><i class="fa-solid fa-arrows-rotate"></i> Update at 20% Off</button>`;
                 } else {
-                    actionBtnHTML = `<button class="btn-primary btn-main-action" style="background:var(--premium-color);" onclick="openPaymentGateway('${app.id}')"><i class="fa-solid fa-cart-shopping"></i> Buy Premium</button>`;
+                    actionBtnHTML = `<button class="btn-primary btn-main-action" style="background:var(--premium-color);" onclick="openPaymentGateway('${app.id}')"><i class="fa-solid fa-cart-shopping"></i> ${app.category === 'premium' ? 'Buy Premium' : 'Buy Now'} · ৳${pricing.finalPrice}</button>`;
                 }
             } else if (app.category === 'source') {
                 actionBtnHTML = `<button class="btn-primary btn-main-action" onclick="downloadAppById('${app.id}')"><i class="fa-solid fa-${purchaseState.needsUpdate ? 'arrows-rotate' : 'download'}"></i> ${purchaseState.needsUpdate ? 'Update Source' : 'Download Source'}</button>`;
@@ -2714,13 +2794,33 @@
             }
 
             let reviewsHtml = `<div class="screenshots-section" style="margin-top: 40px;" id="app-reviews-section"><h3>User Reviews</h3><p style="color:var(--text-secondary);">Loading reviews...</p></div>`;
-            const priceHTML = app.category === 'premium' ?
+            const priceHTML = isPaidApp(app) ?
                 `<div class="details-price-card">
                     <span class="details-price-label">${pricing.discountApplied ? 'Your update price' : 'One-time price'}</span>
                     <span class="details-price-current">৳${pricing.finalPrice}</span>
                     ${pricing.discountApplied ? `<span class="details-price-old">৳${pricing.originalPrice}</span><span class="discount-pill"><i class="fa-solid fa-tag"></i> 20% OFF</span>` : ''}
                 </div>` :
                 '';
+
+            let videoHTML = '';
+            if (/^https?:\/\//i.test(app.videoUrl || '')) {
+                const vurl = String(app.videoUrl).replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E');
+                const vesc = t => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                const isTg = /(^|\.)t\.me|telegram/i.test(vurl);
+                const isFb = /facebook\.com|fb\.watch/i.test(vurl);
+                const isYt = /youtube\.com|youtu\.be/i.test(vurl);
+                const vIcon = isTg ? 'fa-brands fa-telegram' : isFb ? 'fa-brands fa-facebook' : isYt ? 'fa-brands fa-youtube' : 'fa-solid fa-circle-play';
+                const vCls = isTg ? 'tg' : isFb ? 'fb' : '';
+                videoHTML = `
+                <div class="video-card">
+                    <div class="video-card-icon ${vCls}"><i class="${vIcon}"></i></div>
+                    <div class="video-card-text">
+                        <div class="video-card-title">${vesc(app.videoTitle || 'Video Tutorial')}</div>
+                        ${app.videoNote ? `<div class="video-card-note">${vesc(app.videoNote)}</div>` : ''}
+                    </div>
+                    <a class="video-card-btn" href="${vurl}" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-play"></i> ${vesc(app.videoButtonText || 'Watch Video')}</a>
+                </div>`;
+            }
 
             DOM.detailsContainer.innerHTML = `
                 <div class="details-header">
@@ -2759,6 +2859,8 @@
                     </div>
                 </div>
 
+                ${videoHTML}
+
                 ${finalScreenshotsHTML}
 
                 <div class="app-description">
@@ -2777,7 +2879,7 @@
         // --- PAYMENT GATEWAY LOGIC ---
         window.openPaymentGateway = function(appId) {
             if (!currentUser) {
-                alert("Please login to buy premium apps.");
+                alert("Please login to buy this app.");
                 switchView('auth');
                 return;
             }
@@ -2877,24 +2979,22 @@
                     timestamp: serverTimestamp()
                 });
 
-                // --- TELEGRAM NOTIFICATION SYSTEM START ---
-                const botToken = "8969091717:AAE_G7fxopXWPmShzxilTU-2XvEJHC7kE1U";
-                const chatId = "6438545807";
-                const msg = `🚀 *New Order Pending!*\n\n📱 *App:* ${currentAppForAction.title || 'N/A'}\n📧 *User:* ${currentUser.email || 'N/A'}\n💰 *Amount:* ৳${amount}\n💳 *Method:* ${(currentPayMethod || 'N/A').toUpperCase()}\n📞 *Sender No:* ${senderNum}\n🆔 *TrxID:* ${trxId}\n\n⏳ Please check the Admin Panel to approve.`;
-
-                const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
-                fetch(url, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        chat_id: chatId,
-                        text: msg,
-                        parse_mode: "Markdown"
-                    })
-                }).catch(e => console.error("Telegram Error:", e));
-                // --- TELEGRAM NOTIFICATION SYSTEM END ---
+                // --- ORDER ALERT (via secure Worker, no secret in this file) ---
+                if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) {
+                    fetch(APP_CONFIG.WORKER_URL + '/order', {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            app: currentAppForAction.title || '',
+                            user: currentUser.email || '',
+                            amount: amount,
+                            method: currentPayMethod || '',
+                            sender: senderNum,
+                            trxId: trxId
+                        })
+                    }).catch(e => console.error("Alert Error:", e));
+                }
+                // --- END ORDER ALERT ---
 
                 const {
                     onSnapshot
@@ -3603,6 +3703,12 @@
                         getDoc
                     } = window.firestoreDB;
                     getDoc(doc(window.firebaseDb, "users", user.uid)).then(docSnap => {
+                        const ud = docSnap.exists() ? docSnap.data() : {};
+                        if (ud.blocked && (!ud.blockedUntil || new Date(ud.blockedUntil) > new Date())) {
+                            alert("Your account has been blocked." + (ud.blockedReason ? "\nReason: " + ud.blockedReason : "") + (ud.blockedUntil ? "\nUntil: " + new Date(ud.blockedUntil).toLocaleDateString() : ""));
+                            signOut(window.firebaseAuth);
+                            return;
+                        }
                         if (docSnap.exists() && docSnap.data().name) {
                             document.getElementById('profile-display-name').textContent = docSnap.data().name;
                         } else {
@@ -5387,6 +5493,34 @@
                 inp.before(ol);
             }
         })();
+    </script>
+
+    <!-- Notification soft prompt -->
+    <div id="push-prompt" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;max-width:420px;margin:0 auto;z-index:9000;background:var(--surface-color,#fff);color:var(--text-primary,#111);border:1px solid var(--border-color,#e5e7eb);border-radius:18px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.25);">
+        <div style="display:flex;gap:12px;align-items:center;">
+            <div style="flex:0 0 46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;"><i class="fa-solid fa-bell"></i></div>
+            <div style="flex:1;min-width:0;"><div style="font-weight:700;">Get notified about new apps</div><div style="font-size:.85rem;opacity:.7;margin-top:2px;">New apps and updates, right on your phone.</div></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+            <button onclick="pushPromptAnswer(false)" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--border-color,#e5e7eb);background:transparent;color:inherit;font-weight:600;cursor:pointer;">Later</button>
+            <button onclick="pushPromptAnswer(true)" style="flex:1;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:700;cursor:pointer;">Allow</button>
+        </div>
+    </div>
+    <script>
+        function pushPromptAnswer(allow) {
+            document.getElementById('push-prompt').style.display = 'none';
+            try { localStorage.setItem('pushAsked', String(Date.now())); } catch (e) {}
+            if (allow && window.__os) window.__os.Notifications.requestPermission();
+        }
+        setTimeout(() => {
+            try {
+                if (!window.__os || window.__os.Notifications.permission) return;
+                const last = Number(localStorage.getItem('pushAsked') || 0);
+                if (Date.now() - last < 3 * 864e5) return;
+                if (window.__os.Notifications.permissionNative === 'denied') return;
+                document.getElementById('push-prompt').style.display = 'block';
+            } catch (e) {}
+        }, 6000);
     </script>
 </body>
 
