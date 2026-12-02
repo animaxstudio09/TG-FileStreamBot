@@ -1808,7 +1808,7 @@
     <header class="app-header">
         <div style="display: contents;" class="mobile-header-wrapper">
             <div class="logo" onclick="switchView('home')">
-                <i class="fa-solid fa-layer-group"></i> <span>App Vault</span>
+                <i class="fa-solid fa-layer-group" id="site-brand-icon"></i> <span id="site-brand-name">App Vault</span>
             </div>
             <div class="search-bar">
                 <i class="fa-solid fa-search"></i>
@@ -1888,6 +1888,16 @@
                     <h2 id="profile-display-name" style="margin-bottom: 5px;">My Account</h2>
                     <p style="color: var(--text-secondary);" id="profile-email">Not logged in</p>
                     <div class="profile-status"><i class="fa-solid fa-circle"></i> Account ready</div>
+                </div>
+
+                <div class="wl-card">
+                    <div class="wl-top">
+                        <div><div class="wl-lbl">Wallet Balance</div><div class="wl-bal" id="wl-bal">৳0</div></div>
+                        <button class="wl-add" type="button" onclick="openDeposit()"><i class="fa-solid fa-plus"></i> Add Money</button>
+                    </div>
+                    <div class="wl-pend" id="wl-pend" style="display:none;"></div>
+                    <button class="wl-hist" type="button" onclick="var l=document.getElementById('wl-list');l.style.display=l.style.display==='none'?'block':'none';"><i class="fa-solid fa-clock-rotate-left"></i> Wallet history</button>
+                    <div id="wl-list" style="display:none;"></div>
                 </div>
 
                 <div class="profile-stat-grid">
@@ -2028,6 +2038,7 @@
             <div id="pay-step-1" class="payment-step active">
                 <h3 style="margin-bottom: 20px;">Automated Checkout</h3>
                 <p style="color: var(--text-secondary); font-size: 0.9rem;">Select your preferred payment method</p>
+                <button id="wallet-pay-btn" class="wl-pay" type="button" onclick="payWithWallet()"></button>
                 <div class="pay-methods">
                     <div class="pay-method" onclick="startPayment('bkash')">
                         <img src="https://freelogopng.com/images/all_img/1656234745bkash-app-logo-png.png" alt="bKash">
@@ -2054,6 +2065,7 @@
                     <div id="pay-discount-note" style="display:none; margin-top:8px; font-size:0.8rem; font-weight:700;">Previous buyer discount applied</div>
                 </div>
 
+                <div id="pay-qr-box" style="margin-bottom:14px;"></div>
                 <div id="pay-inputs">
                     <input type="number" id="sender-number-field" class="pay-input" placeholder="Sender Account Number">
                     <input type="text" id="trx-id-field" class="pay-input" placeholder="Transaction ID (TrxID)">
@@ -2310,6 +2322,7 @@
                 downloads,
                 purchases
             };
+            refreshWallet();
             if (appsData.length) applySorting();
         }
 
@@ -2330,6 +2343,7 @@
             fetchAppsFromFirebase();
             listenCategoryDialogs();
             listenMaintenance();
+            listenPaymentInfo();
         });
 
         // --- THEME ---
@@ -2386,12 +2400,17 @@
         }
 
         // --- SORTING & FILTERING ---
+        let panelSub = 'nonroot';
+        window.setPanelSub = function(v) { panelSub = v; applySorting(); };
+
         window.applySorting = function() {
             const sortVal = document.getElementById('sort-select').value;
             const activeCatBtn = document.querySelector('.cat-btn.active');
             const category = activeCatBtn ? activeCatBtn.getAttribute('data-category') : 'all';
 
             let filtered = category === 'all' ? [...appsData] : appsData.filter(a => a.category === category);
+
+            if (category === 'panel') filtered = filtered.filter(a => (a.panelType || 'nonroot') === panelSub);
 
             const query = DOM.searchInput.value.toLowerCase();
             if (query) {
@@ -2408,7 +2427,40 @@
         };
 
         // --- RENDER APPS LIST ---
+        function renderPanels(data) {
+            const ft = document.getElementById('featured-title'), fc = document.getElementById('featured-container');
+            ft.style.display = 'none'; fc.style.display = 'none';
+            const all = appsData.filter(a => a.category === 'panel');
+            const cnt = t => all.filter(a => (a.panelType || 'nonroot') === t).length;
+            const q = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            let html = `<div class="pn-seg" data-s="${panelSub}"><span class="pn-thumb"></span>
+                <button class="${panelSub === 'nonroot' ? 'on' : ''}" onclick="setPanelSub('nonroot')">NON ROOT <em>${cnt('nonroot')}</em></button>
+                <button class="${panelSub === 'root' ? 'on' : ''}" onclick="setPanelSub('root')">ROOT <em>${cnt('root')}</em></button></div>`;
+            if (!data.length) html += `<div class="pn-empty"><i class="fa-solid fa-box-open" style="font-size:2rem;opacity:.5;"></i><p style="margin-top:10px;">No ${panelSub === 'root' ? 'root' : 'non-root'} panels yet.</p></div>`;
+            data.forEach(app => {
+                const id = q(app.id), price = Number(app.price) > 0;
+                const vurl = /^https?:\/\//i.test(app.videoUrl || '') ? q(app.videoUrl) : '';
+                html += `<div class="pn-card" onclick="openAppDetails({getAttribute:()=>'${id}'})">
+                    <div class="pn-img">
+                        <img src="${q(app.iconUrl || '')}" alt="" loading="lazy">
+                    </div>
+                    <div class="pn-body">
+                        <div class="pn-name">${q(app.title || 'Panel')}</div>
+                        <div class="pn-row"><span class="pn-pr ${price ? '' : 'free'}">${price ? '৳' + q(app.price) : 'Free'}</span><span class="pn-meta"><i class="fa-solid fa-star"></i> ${app.rating ? parseFloat(app.rating).toFixed(1) : '0.0'} · ${(Number(app.realDownloadCount) || 0).toLocaleString()} ↓</span></div>
+                        <div class="pn-actions">
+                            ${vurl ? `<a class="pn-play" href="${vurl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${q(app.videoButtonText || 'Watch video')}"><i class="fa-solid fa-play"></i></a>` : ''}
+                            <button class="pn-buy ${price ? 'paid' : ''}" onclick="event.stopPropagation();${price ? `openPaymentGateway('${id}')` : `openAppDetails({getAttribute:()=>'${id}'})`}">${price ? '<i class="fa-solid fa-cart-shopping"></i> Buy now' : '<i class="fa-solid fa-download"></i> Get it'}</button>
+                        </div>
+                    </div></div>`;
+            });
+            DOM.grid.classList.add('pn-grid');
+            DOM.grid.innerHTML = html;
+        }
+
         function renderApps(data) {
+            DOM.grid.classList.remove('pn-grid');
+            const _ab = document.querySelector('.cat-btn.active');
+            if (_ab && _ab.getAttribute('data-category') === 'panel') return renderPanels(data);
             DOM.grid.innerHTML = '';
             DOM.carousel.innerHTML = '';
 
@@ -2566,8 +2618,80 @@
                     siteName: '',
                     logoUrl: ''
                 };
+                applySiteBrand();
             }, (e) => console.warn("Site settings not available:", e));
         }
+
+        // ===== Site name + logo everywhere (header, title, install shortcut) =====
+        let _manifestUrl = '';
+        function applySiteBrand() {
+            const name = (siteBrand.siteName || '').trim() || 'App Vault';
+            const logo = safeUrl(siteBrand.logoUrl);
+            try { localStorage.setItem('siteBrandCache', JSON.stringify({ siteName: siteBrand.siteName || '', logoUrl: siteBrand.logoUrl || '' })); } catch (e) {}
+
+            document.title = name + ' - Premium Store';
+            const nameEl = document.getElementById('site-brand-name');
+            if (nameEl) nameEl.textContent = name;
+            const iconEl = document.getElementById('site-brand-icon');
+            if (iconEl && logo) {
+                const img = document.createElement('img');
+                img.id = 'site-brand-icon';
+                img.alt = '';
+                img.src = logo;
+                img.style.cssText = 'width:30px;height:30px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:6px;';
+                img.onerror = () => { img.replaceWith(iconEl); };
+                iconEl.replaceWith(img);
+            }
+            const hn = document.getElementById('hn');
+            if (hn && /^Welcome to /.test(hn.textContent)) hn.textContent = 'Welcome to ' + name;
+
+            const head = document.head;
+            const setLink = (rel, href, extra) => {
+                let l = head.querySelector(`link[rel="${rel}"]${extra || ''}`);
+                if (!l) { l = document.createElement('link'); l.rel = rel; head.appendChild(l); }
+                l.href = href;
+                return l;
+            };
+            const setMeta = (n, c) => {
+                let m = head.querySelector(`meta[name="${n}"]`);
+                if (!m) { m = document.createElement('meta'); m.name = n; head.appendChild(m); }
+                m.content = c;
+            };
+            setMeta('application-name', name);
+            setMeta('apple-mobile-web-app-title', name);
+            setMeta('apple-mobile-web-app-capable', 'yes');
+            setMeta('mobile-web-app-capable', 'yes');
+            setMeta('theme-color', '#2563eb');
+            if (logo) { setLink('icon', logo); setLink('apple-touch-icon', logo); }
+
+            // Dynamic web app manifest: name + logo used when a user installs / adds a shortcut
+            const ext = (logo.split('?')[0].split('.').pop() || '').toLowerCase();
+            const type = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : ext === 'svg' ? 'image/svg+xml' : 'image/png';
+            const base = location.href.split('#')[0].split('?')[0];
+            const manifest = {
+                name: name,
+                short_name: name.length > 12 ? name.slice(0, 12) : name,
+                description: name + ' - Premium Store',
+                start_url: base,
+                scope: base.replace(/[^/]*$/, ''),
+                display: 'standalone',
+                orientation: 'portrait',
+                background_color: '#0f172a',
+                theme_color: '#2563eb',
+                icons: logo ? [
+                    { src: logo, sizes: '192x192', type: type, purpose: 'any' },
+                    { src: logo, sizes: '512x512', type: type, purpose: 'any' },
+                    { src: logo, sizes: '512x512', type: type, purpose: 'maskable' }
+                ] : []
+            };
+            if (_manifestUrl) URL.revokeObjectURL(_manifestUrl);
+            _manifestUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+            setLink('manifest', _manifestUrl);
+        }
+        try { // instant branding from last visit, before Firebase answers
+            const c = JSON.parse(localStorage.getItem('siteBrandCache') || 'null');
+            if (c) { siteBrand = c; document.addEventListener('DOMContentLoaded', applySiteBrand); }
+        } catch (e) {}
 
         function showCategoryDialog(category) {
             const cfg = categoryDialogs[category];
@@ -2832,7 +2956,7 @@
                             ${detailsBadgeHTML}
                         </div>
                         <h1 class="details-title">${app.title || 'App Name'}</h1>
-                        <p class="details-dev">${app.developer || 'App Vault Publisher'}</p>
+                        <p class="details-dev">${app.developer || (siteBrand.siteName || 'App Vault') + ' Publisher'}</p>
                         
                         <div class="details-stats">
                             <div class="stat-item">
@@ -2891,13 +3015,14 @@
                 pendingTransactionUnsubscribe = null;
             }
 
+            updateWalletPayBtn();
             document.getElementById('payment-modal').style.display = 'flex';
             document.querySelectorAll('.payment-step').forEach(el => el.classList.remove('active'));
             document.getElementById('pay-step-1').classList.add('active');
         };
 
         window.copyAdminNumber = function() {
-            const numberToCopy = "01600678966";
+            const numberToCopy = payNumberFor(currentPayMethod);
             const tempTextArea = document.createElement("textarea");
             tempTextArea.value = numberToCopy;
             document.body.appendChild(tempTextArea);
@@ -2914,6 +3039,8 @@
 
         window.startPayment = function(method) {
             currentPayMethod = method;
+            document.getElementById('admin-pay-number').textContent = payNumberFor(method);
+            applyPayInfo();
             const isBkash = method === 'bkash';
             const pricing = getAppPricing(currentAppForAction, currentAppPurchaseState);
             document.getElementById('payment-box').style.background = isBkash ? '#e2136e' : '#f98026';
@@ -2974,7 +3101,7 @@
                     method: currentPayMethod,
                     senderNumber: senderNum,
                     trxId: trxId,
-                    receiverNumber: "01600678966",
+                    receiverNumber: payNumberFor(depMethod),
                     status: "pending",
                     timestamp: serverTimestamp()
                 });
@@ -3192,10 +3319,9 @@
 
                     let myActions = '';
                     if (currentUser && rev.id === currentUser.uid) {
-                        let safeText = rev.text ? rev.text.replace(/'/g, "\\'") : '';
                         myActions = `
                         <div class="review-actions">
-                            <button class="review-action-btn" onclick="editMyReview('${appId}', ${rev.rating}, '${safeText}')"><i class="fa-solid fa-pen"></i> Edit</button>
+                            <button class="review-action-btn" data-t="${esc(rev.text || '')}" onclick="editMyReview('${appId}', ${rev.rating}, this.dataset.t)"><i class="fa-solid fa-pen"></i> Edit</button>
                             <button class="review-action-btn delete" onclick="deleteMyReview('${appId}', ${rev.rating})"><i class="fa-solid fa-trash"></i> Delete</button>
                         </div>`;
                     }
@@ -3205,7 +3331,7 @@
                         <div class="review-header">
                             ${rev.userPhoto ? `<img src="${esc(rev.userPhoto)}" class="review-avatar">` : `<div class="review-avatar"><i class="fa-solid fa-user"></i></div>`}
                             <div>
-                                <div class="review-name">${esc(rev.userName || 'User')}
+                                <div class="review-name">${esc(rev.userName || 'User')}</div>
                                 <div class="review-date">${new Date(rev.timestamp).toLocaleDateString()}</div>
                             </div>
                             <div class="review-rating" style="margin-left:auto;">${starsHtml}</div>
@@ -4231,7 +4357,7 @@
                 const h = new Date().getHours();
                 $('#hg').textContent = h < 5 ? '🌙 শুভ রাত্রি' : h < 12 ? '☀️ শুভ সকাল' : h < 17 ? '🌤️ শুভ দুপুর' : h < 20 ? '🌇 শুভ সন্ধ্যা' : '🌙 শুভ রাত্রি';
                 const nm = $('#profile-display-name').textContent;
-                $('#hn').textContent = (typeof currentUser !== 'undefined' && currentUser && nm && nm !== 'My Account') ? nm : 'Welcome to App Vault';
+                $('#hn').textContent = (typeof currentUser !== 'undefined' && currentUser && nm && nm !== 'My Account') ? nm : 'Welcome to ' + (siteBrand.siteName || 'App Vault');
                 $('#hs').textContent = '🔥 ' + st.n + ' day streak';
                 $('#hc').textContent = '📦 ' + (typeof appsData !== 'undefined' ? appsData.length : 0) + ' items';
             }
@@ -4322,10 +4448,10 @@
                 b.className = 'btn-primary av-share';
                 b.innerHTML = '<i class="fa-solid fa-share-nodes"></i>';
                 b.onclick = async () => {
-                    const title = (document.querySelector('.details-title') || {}).textContent || 'App Vault';
+                    const title = (document.querySelector('.details-title') || {}).textContent || (siteBrand.siteName || 'App Vault');
                     const data = {
                         title,
-                        text: title + ' — App Vault এ দেখুন',
+                        text: title + ' — ' + (siteBrand.siteName || 'App Vault') + ' এ দেখুন',
                         url: location.href
                     };
                     try {
@@ -5211,6 +5337,94 @@
             background: var(--bg-color)
         }
 
+
+        /* ===== Panel showcase (Root / Non Root) ===== */
+        .pn-seg { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; border-radius: 18px; background: var(--surface-color); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); max-width: 460px; width: 100%; margin: 0 auto 6px; }
+        .pn-seg button { position: relative; z-index: 1; border: none; background: transparent; padding: 13px 10px; border-radius: 14px; font-weight: 800; font-size: .92rem; letter-spacing: .4px; color: var(--text-secondary); cursor: pointer; transition: color .25s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .pn-seg button em { font-style: normal; font-size: .72rem; padding: 2px 8px; border-radius: 99px; background: rgba(127, 127, 127, .18); }
+        .pn-seg button.on { color: #fff; }
+        .pn-seg button.on em { background: rgba(255, 255, 255, .25); }
+        .pn-thumb { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 14px; background: linear-gradient(135deg, var(--primary-color), #7c3aed); box-shadow: 0 8px 20px rgba(37, 99, 235, .35); transition: transform .35s cubic-bezier(.3, .9, .3, 1); }
+        .pn-seg[data-s="root"] .pn-thumb { transform: translateX(100%); }
+        .pn-card { position: relative; display: flex; flex-direction: column; border-radius: 26px; padding: 8px 8px 16px; background: var(--surface-color); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); cursor: pointer; transition: transform .25s, box-shadow .25s; overflow: hidden; min-width: 0; }
+        .pn-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: linear-gradient(140deg, var(--primary-color), transparent 40%, #7c3aed); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .0; transition: opacity .25s; pointer-events: none; }
+        .pn-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+        .pn-card:hover::before { opacity: 1; }
+        .pn-img { position: relative; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: var(--bg-color); }
+        .pn-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .pn-tag { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 99px; font-size: .66rem; font-weight: 800; letter-spacing: .8px; color: #fff; background: rgba(15, 23, 42, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+        .pn-price { position: absolute; left: 10px; bottom: 10px; padding: 6px 14px; border-radius: 14px; font-weight: 800; font-size: 1rem; color: #fff; background: linear-gradient(135deg, #059669, #10b981); box-shadow: 0 6px 16px rgba(5, 150, 105, .45); }
+        .pn-price.free { background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 6px 16px rgba(37, 99, 235, .4); }
+        .pn-body { padding: 14px 8px 0; min-width: 0; }
+        .pn-name { font-size: 1.02rem; font-weight: 800; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pn-meta { font-size: .76rem; color: var(--text-secondary); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .pn-meta i { color: #f59e0b; }
+        .pn-actions { display: flex; gap: 8px; margin-top: 14px; }
+        .pn-play { flex: 0 0 46px; height: 46px; border-radius: 16px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #ef4444; background: rgba(239, 68, 68, .12); font-size: 1rem; transition: transform .2s; }
+        .pn-play:hover { transform: scale(1.08); }
+        .pn-buy { flex: 1; min-width: 0; border: none; border-radius: 16px; height: 46px; font-weight: 800; font-size: .86rem; color: #fff; cursor: pointer; background: linear-gradient(135deg, var(--primary-color), #7c3aed); box-shadow: 0 8px 18px rgba(37, 99, 235, .3); white-space: nowrap; }
+        .pn-buy.paid { background: linear-gradient(135deg, #047857, #10b981); box-shadow: 0 8px 18px rgba(5, 150, 105, .35); }
+        .app-grid.pn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        @media (min-width: 900px) { .app-grid.pn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .pn-card { padding: 10px 10px 14px; border-radius: 22px; }
+        .pn-img { border-radius: 16px; background: #0b1020; }
+        .pn-img img { object-fit: contain; padding: 0; }
+        .pn-body { padding: 12px 4px 0; }
+        .pn-name { font-size: .95rem; text-align: left; }
+        .pn-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+        .pn-pr { font-size: 1.15rem; font-weight: 800; color: #10b981; }
+        .pn-pr.free { font-size: .78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .6px; }
+        .pn-meta { margin: 0; font-size: .72rem; white-space: nowrap; }
+        .pn-actions { margin-top: 12px; }
+        .pn-play, .pn-buy { height: 42px; border-radius: 14px; }
+        .pn-play { flex: 0 0 42px; }
+        /* Wallet */
+        .wl-card { margin: 0 0 18px; padding: 18px; border-radius: 22px; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed 60%, #db2777); box-shadow: 0 14px 30px rgba(79, 70, 229, .35); }
+        .wl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .wl-lbl { font-size: .78rem; opacity: .85; letter-spacing: 1px; text-transform: uppercase; }
+        .wl-bal { font-size: 2rem; font-weight: 800; margin-top: 2px; }
+        .wl-add { border: none; border-radius: 14px; padding: 11px 16px; font-weight: 800; background: #fff; color: #4f46e5; cursor: pointer; white-space: nowrap; }
+        .wl-pend { margin-top: 10px; font-size: .8rem; padding: 6px 12px; border-radius: 10px; background: rgba(255, 255, 255, .18); }
+        .wl-hist { margin-top: 12px; width: 100%; border: none; background: rgba(255, 255, 255, .15); color: #fff; padding: 9px; border-radius: 12px; font-weight: 600; cursor: pointer; }
+        #wl-list { margin-top: 10px; max-height: 260px; overflow: auto; }
+        .wl-item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(255, 255, 255, .2); font-size: .84rem; }
+        .wl-item small { display: block; opacity: .75; font-size: .72rem; }
+        .wl-pay { width: 100%; margin-bottom: 14px; padding: 13px; border: none; border-radius: 14px; font-weight: 800; color: #fff; cursor: pointer; background: linear-gradient(135deg, #2563eb, #7c3aed); }
+        .wl-pay:disabled { opacity: .55; cursor: not-allowed; background: #64748b; }
+        #wallet-modal { display: none; position: fixed; inset: 0; z-index: 9500; background: rgba(0, 0, 0, .6); align-items: center; justify-content: center; padding: 14px; }
+        .wl-sheet { width: 100%; max-width: 420px; max-height: 92vh; overflow: auto; background: var(--surface-color); color: var(--text-primary); border-radius: 24px; padding: 22px; border: 1px solid var(--border-color); }
+        .wl-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+        .wl-chips button { flex: 1 1 60px; padding: 10px 0; border-radius: 12px; border: 1px solid var(--border-color); background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
+        .wl-chips button.on { background: var(--primary-color); color: #fff; border-color: transparent; }
+        .wl-in { width: 100%; padding: 13px 14px; margin-top: 10px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-color); color: inherit; font-size: 1rem; outline: none; }
+        .wl-methods { display: flex; gap: 10px; margin-top: 10px; }
+        .wl-methods div { flex: 1; text-align: center; padding: 12px; border-radius: 12px; border: 2px solid var(--border-color); font-weight: 800; cursor: pointer; }
+        .wl-methods div.on[data-m="bkash"] { border-color: #e2136e; background: rgba(226, 19, 110, .12); color: #e2136e; }
+        .wl-methods div.on[data-m="nagad"] { border-color: #f98026; background: rgba(249, 128, 38, .12); color: #f98026; }
+        .wl-note { margin-top: 12px; padding: 12px; border-radius: 12px; font-size: .84rem; line-height: 1.6; background: rgba(37, 99, 235, .1); }
+
+        .qr-box { margin-top: 12px; padding: 14px; border-radius: 16px; text-align: center; border: 1px dashed var(--border-color); background: rgba(127, 127, 127, .07); }
+        .qr-box img { width: 190px; max-width: 70%; border-radius: 14px; background: #fff; padding: 8px; cursor: zoom-in; box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
+        .qr-box p { font-size: .78rem; margin: 8px 0 10px; opacity: .8; }
+        .qr-btns { display: flex; gap: 8px; justify-content: center; }
+        .qr-btns button { flex: 1; max-width: 160px; padding: 10px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; background: var(--primary-color); color: #fff; font-size: .82rem; }
+        .qr-btns button.alt { background: transparent; color: inherit; border: 1px solid var(--border-color); }
+        #qr-lightbox { position: fixed; inset: 0; z-index: 99999; background: rgba(0, 0, 0, .92); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 20px; }
+        #qr-lightbox img { max-width: 92vw; max-height: 72vh; background: #fff; padding: 14px; border-radius: 18px; }
+        #qr-lightbox span { color: #fff; opacity: .75; font-size: .85rem; }
+        .pn-empty { grid-column: 1 / -1; text-align: center; padding: 50px 10px; color: var(--text-secondary); }
+
+        /* ---------- Review layout fix ---------- */
+        #app-reviews-section .review-box { overflow: hidden; min-width: 0; margin-bottom: 14px; }
+        #app-reviews-section .review-header { flex-wrap: wrap; align-items: center; min-width: 0; }
+        #app-reviews-section .review-header > div:not(.review-avatar):not(.review-rating) { flex: 1 1 120px; min-width: 0; }
+        #app-reviews-section .review-name,
+        #app-reviews-section .review-date { overflow-wrap: anywhere; }
+        #app-reviews-section .review-rating { margin-left: 0 !important; flex: 0 0 auto; }
+        #app-reviews-section .review-text { overflow-wrap: anywhere; word-break: break-word; white-space: pre-line; max-width: 100%; }
+        #app-reviews-section .review-actions { flex-wrap: wrap; gap: 8px; }
+        #app-reviews-section .review-action-btn { white-space: nowrap; }
+
         /* ---------- Similar apps ---------- */
         #details-container .compact-app-card {
             border-radius: 18px;
@@ -5495,6 +5709,21 @@
         })();
     </script>
 
+    <!-- Wallet deposit -->
+    <div id="wallet-modal" onclick="if(event.target===this)closeDeposit()">
+        <div class="wl-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Add Money</h3><i class="fa-solid fa-xmark" style="cursor:pointer;font-size:1.3rem;" onclick="closeDeposit()"></i></div>
+            <div class="wl-chips" id="wl-chips"></div>
+            <input type="number" id="wl-amount" class="wl-in" style="margin-top:0;" placeholder="Amount (৳20 - ৳10,000)" inputmode="numeric">
+            <div class="wl-methods"><div data-m="bkash" class="on" onclick="pickDepMethod('bkash')">bKash</div><div data-m="nagad" onclick="pickDepMethod('nagad')">Nagad</div></div>
+            <div class="wl-note">১. <b id="wl-m-name">bKash</b> অ্যাপ থেকে <b>Send Money</b> করুন এই নম্বরে: <b id="wl-num">01600678966</b> <i class="fa-regular fa-copy" style="cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText(payNumberFor(depMethod));this.className='fa-solid fa-check';"></i><br>২. নিচে যে নম্বর থেকে পাঠিয়েছেন সেটি ও TrxID দিন।<br>৩. অ্যাডমিন যাচাই করলে টাকা ব্যালেন্সে যুক্ত হবে।</div>
+            <div id="wl-qr-box"></div>
+            <input type="tel" id="wl-sender" class="wl-in" placeholder="Sender number (01XXXXXXXXX)" maxlength="11">
+            <input type="text" id="wl-trx" class="wl-in" placeholder="Transaction ID (TrxID)" maxlength="20" style="text-transform:uppercase;">
+            <button class="wl-pay" style="margin:16px 0 0;" id="wl-submit" onclick="submitDeposit()">Submit Deposit</button>
+        </div>
+    </div>
+
     <!-- Notification soft prompt -->
     <div id="push-prompt" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;max-width:420px;margin:0 auto;z-index:9000;background:var(--surface-color,#fff);color:var(--text-primary,#111);border:1px solid var(--border-color,#e5e7eb);border-radius:18px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.25);">
         <div style="display:flex;gap:12px;align-items:center;">
@@ -5521,6 +5750,175 @@
                 document.getElementById('push-prompt').style.display = 'block';
             } catch (e) {}
         }, 6000);
+    </script>
+    <script>
+        // ---------- WALLET ----------
+        let walletBalance = 0, walletEntries = [], walletPending = 0, depMethod = 'bkash', walletUnsub = null, walletSeen = {};
+        const bdt = n => '৳' + Math.round(n).toLocaleString();
+        const tsMs = d => (d && d.timestamp && d.timestamp.toMillis) ? d.timestamp.toMillis() : 0;
+
+        function paintWallet() {
+            const b = document.getElementById('wl-bal'); if (!b) return;
+            b.textContent = bdt(walletBalance);
+            const p = document.getElementById('wl-pend');
+            p.style.display = walletPending ? 'block' : 'none';
+            p.textContent = '⏳ ' + bdt(walletPending) + ' যাচাইয়ের অপেক্ষায়';
+            const L = document.getElementById('wl-list');
+            L.innerHTML = walletEntries.length ? walletEntries.slice(0, 20).map(e => {
+                const st = e.type === 'dep' ? (e.status === 'approved' ? '✅ Added' : e.status === 'rejected' ? '❌ Rejected' : '⏳ Pending') : '🛒 Purchase';
+                const sign = e.type === 'dep' ? '+' : '−';
+                return `<div class="wl-item"><div>${st}<small>${String(e.label).replace(/[<>&]/g, '')} · ${e.ts ? new Date(e.ts).toLocaleDateString() : ''}</small></div><b style="${e.type === 'dep' && e.status !== 'approved' ? 'opacity:.6' : ''}">${sign}${bdt(e.amount)}</b></div>`;
+            }).join('') : '<div class="wl-item">No wallet activity yet.</div>';
+        }
+
+        async function refreshWallet() {
+            if (!currentUser) { walletBalance = 0; walletEntries = []; walletPending = 0; paintWallet(); return; }
+            const { collection, getDocs, query, where, onSnapshot } = window.firestoreDB;
+            try {
+                const uid = currentUser.uid;
+                const [d, t] = await Promise.all([
+                    getDocs(query(collection(window.firebaseDb, 'deposits'), where('userId', '==', uid))),
+                    getDocs(query(collection(window.firebaseDb, 'transactions'), where('userId', '==', uid)))
+                ]);
+                let bal = 0, pend = 0; const list = [];
+                d.forEach(x => { const v = x.data(); const a = Number(v.amount) || 0;
+                    if (v.status === 'approved') bal += a; else if (v.status === 'pending') pend += a;
+                    list.push({ type: 'dep', amount: a, status: v.status, label: (v.method || '').toUpperCase() + ' · ' + (v.trxId || ''), ts: tsMs(v) }); });
+                t.forEach(x => { const v = x.data();
+                    if (v.method === 'wallet' && v.status === 'approved') { const a = Number(v.amount) || 0; bal -= a; list.push({ type: 'spend', amount: a, label: v.appTitle || 'App', ts: tsMs(v) }); } });
+                list.sort((a, b) => b.ts - a.ts);
+                walletBalance = Math.max(0, bal); walletPending = pend; walletEntries = list; paintWallet();
+                if (!walletUnsub) {
+                    walletUnsub = onSnapshot(query(collection(window.firebaseDb, 'deposits'), where('userId', '==', uid)), snap => {
+                        snap.docChanges().forEach(c => { const v = c.doc.data();
+                            if (c.type === 'modified' && walletSeen[c.doc.id] === 'pending' && v.status === 'approved') alert('✅ আপনার ' + bdt(v.amount) + ' ডিপোজিট অ্যাপ্রুভ হয়েছে!');
+                            if (c.type === 'modified' && walletSeen[c.doc.id] === 'pending' && v.status === 'rejected') alert('❌ ডিপোজিট বাতিল হয়েছে' + (v.rejectReason ? ': ' + v.rejectReason : '') + '। সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।');
+                            walletSeen[c.doc.id] = v.status; });
+                        refreshWallet();
+                    }, () => {});
+                }
+            } catch (e) { console.warn('Wallet error', e); }
+        }
+
+        window.openDeposit = function() {
+            if (!currentUser) { alert('Please login first.'); switchView('auth'); return; }
+            document.getElementById('wl-chips').innerHTML = [50, 100, 200, 500, 1000].map(v => `<button type="button" onclick="document.getElementById('wl-amount').value=${v};this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');">৳${v}</button>`).join('');
+            document.getElementById('wallet-modal').style.display = 'flex';
+        };
+        window.closeDeposit = function() { document.getElementById('wallet-modal').style.display = 'none'; };
+        window.pickDepMethod = function(m) {
+            depMethod = m;
+            document.querySelectorAll('.wl-methods div').forEach(d => d.classList.toggle('on', d.dataset.m === m));
+            document.getElementById('wl-m-name').textContent = m === 'bkash' ? 'bKash' : 'Nagad';
+            document.getElementById('wl-num').textContent = payNumberFor(m);
+            applyPayInfo();
+        };
+        window.submitDeposit = async function() {
+            const amount = parseInt(document.getElementById('wl-amount').value, 10);
+            const sender = document.getElementById('wl-sender').value.trim();
+            const trx = document.getElementById('wl-trx').value.trim().toUpperCase();
+            if (!amount || amount < 20 || amount > 10000) return alert('Amount must be between ৳20 and ৳10,000.');
+            if (!/^01\d{9}$/.test(sender)) return alert('সঠিক সেন্ডার নম্বর দিন (১১ ডিজিট, 01 দিয়ে শুরু)।');
+            if (!/^[A-Z0-9]{6,20}$/.test(trx)) return alert('সঠিক TrxID দিন (৬-২০ অক্ষর/সংখ্যা)।');
+            if (walletEntries.some(e => e.type === 'dep' && String(e.label).endsWith('· ' + trx))) return alert('এই TrxID দিয়ে আগেই ডিপোজিট রিকোয়েস্ট করা হয়েছে।');
+            const btn = document.getElementById('wl-submit'); btn.disabled = true; btn.textContent = 'Submitting...';
+            try {
+                const { doc, setDoc, serverTimestamp } = window.firestoreDB;
+                await setDoc(doc(window.firebaseDb, 'deposits', 'DEP' + Date.now()), { userId: currentUser.uid, userEmail: currentUser.email || '', amount, method: depMethod, senderNumber: sender, trxId: trx, receiverNumber: payNumberFor(currentPayMethod), status: 'pending', timestamp: serverTimestamp() });
+                if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) fetch(APP_CONFIG.WORKER_URL + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: '💰 WALLET DEPOSIT', user: currentUser.email || '', amount, method: depMethod, sender, trxId: trx }) }).catch(() => {});
+                closeDeposit();
+                ['wl-amount', 'wl-sender', 'wl-trx'].forEach(i => document.getElementById(i).value = '');
+                alert('✅ ডিপোজিট রিকোয়েস্ট জমা হয়েছে। যাচাইয়ের পর ব্যালেন্সে যুক্ত হবে।');
+                refreshWallet();
+            } catch (e) { console.error(e); alert('Failed to submit. Please try again.'); }
+            btn.disabled = false; btn.textContent = 'Submit Deposit';
+        };
+
+        function updateWalletPayBtn() {
+            const b = document.getElementById('wallet-pay-btn'); if (!b || !currentAppForAction) return;
+            const price = getAppPricing(currentAppForAction, currentAppPurchaseState).finalPrice;
+            const ok = walletBalance >= price;
+            b.disabled = !ok;
+            b.innerHTML = ok ? `<i class="fa-solid fa-wallet"></i> Pay ${bdt(price)} from Wallet (Balance ${bdt(walletBalance)})` : `<i class="fa-solid fa-wallet"></i> Wallet ${bdt(walletBalance)} — ${bdt(price - walletBalance)} short`;
+        }
+        window.payWithWallet = async function() {
+            const app = currentAppForAction; if (!app || !currentUser) return;
+            await refreshWallet();
+            const pricing = getAppPricing(app, currentAppPurchaseState);
+            if (walletBalance < pricing.finalPrice) return alert('Wallet balance is not enough. Please add money.');
+            if (!confirm(`Pay ${bdt(pricing.finalPrice)} from your wallet for "${app.title}"?`)) return;
+            try {
+                const { doc, setDoc, serverTimestamp } = window.firestoreDB;
+                await setDoc(doc(window.firebaseDb, 'transactions', 'TRX' + Date.now()), {
+                    userId: currentUser.uid, userEmail: currentUser.email, appId: app.id, appTitle: app.title,
+                    amount: pricing.finalPrice, originalAmount: pricing.originalPrice, discountAmount: pricing.discountAmount, discountApplied: pricing.discountApplied,
+                    appVersion: getAppVersion(app), method: 'wallet', senderNumber: '-', trxId: 'WALLET-' + Date.now().toString(36).toUpperCase(),
+                    status: 'approved', timestamp: serverTimestamp()
+                });
+                closeModals();
+                await refreshUserEntitlements();
+                alert('✅ Payment successful! আপনার অ্যাপটি ডাউনলোড হচ্ছে...');
+                downloadAppById(app.id);
+                openAppDetails({ getAttribute: () => app.id });
+            } catch (e) { console.error(e); alert('Payment failed. Please try again.'); }
+        };
+    </script>
+    <script>
+        // ---------- PAYMENT NUMBER + BANGLA QR (editable from admin) ----------
+        let payInfo = { bkash: '01600678966', nagad: '01600678966', qrBkash: '', qrNagad: '' };
+        const payQrFor = m => (m === 'nagad' ? payInfo.qrNagad : payInfo.qrBkash) || '';
+        const payNumberFor = m => (m === 'nagad' ? payInfo.nagad : payInfo.bkash) || payInfo.bkash || payInfo.nagad || '01600678966';
+        try { const c = JSON.parse(localStorage.getItem('payInfoCache') || 'null'); if (c && (c.bkash || c.nagad)) payInfo = { bkash: c.bkash || c.nagad, nagad: c.nagad || c.bkash, qrBkash: c.qrBkash || '', qrNagad: c.qrNagad || '' }; } catch (e) {}
+
+        function qrHTML(m) {
+            const qu = payQrFor(m);
+            if (!/^https?:\/\//i.test(qu)) return '';
+            const u = qu.replace(/"/g, '%22');
+            return `<div class="qr-box"><img src="${u}" alt="Bangla QR" onclick="viewQR('${m}')"><p>QR স্ক্যান করে পেমেন্ট করুন, অথবা নম্বরে Send Money করুন</p>
+                <div class="qr-btns"><button type="button" onclick="viewQR('${m}')"><i class="fa-solid fa-expand"></i> বড় করে দেখুন</button><button type="button" class="alt" onclick="downloadQR('${m}')"><i class="fa-solid fa-download"></i> ডাউনলোড</button></div></div>`;
+        }
+        function applyPayInfo() {
+            const pn = document.getElementById('admin-pay-number');
+            if (pn) pn.textContent = payNumberFor(currentPayMethod || 'bkash');
+            const wn = document.getElementById('wl-num');
+            if (wn) wn.textContent = payNumberFor(depMethod);
+            const w = document.getElementById('wl-qr-box'); if (w) w.innerHTML = qrHTML(depMethod);
+            const p2 = document.getElementById('pay-qr-box'); if (p2) p2.innerHTML = qrHTML(currentPayMethod || 'bkash');
+        }
+        window.viewQR = function(m) {
+            const url = payQrFor(m);
+            if (!url) return;
+            const d = document.createElement('div');
+            d.id = 'qr-lightbox';
+            d.onclick = () => d.remove();
+            const img = document.createElement('img'); img.src = url;
+            const t = document.createElement('span'); t.textContent = 'অন্য ফোন দিয়ে স্ক্যান করুন · বন্ধ করতে ট্যাপ করুন';
+            d.append(img, t); document.body.appendChild(d);
+        };
+        window.downloadQR = async function(m) {
+            const url = payQrFor(m);
+            try {
+                const r = await fetch(url, { mode: 'cors' });
+                const b = await r.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(b); a.download = (m === 'nagad' ? 'nagad' : 'bkash') + '-bangla-qr.png';
+                document.body.appendChild(a); a.click(); a.remove();
+            } catch (e) {
+                window.open(url, '_blank');
+                alert('ছবিটা নতুন ট্যাবে খুলেছে। ছবির ওপর চেপে ধরে "Save image" করুন।');
+            }
+        };
+        function listenPaymentInfo() {
+            const { doc, onSnapshot } = window.firestoreDB;
+            onSnapshot(doc(window.firebaseDb, 'settings', 'payment'), snap => {
+                const p = snap.exists() ? snap.data() : {};
+                const b = p.bkashNumber || p.number || '01600678966';
+                payInfo = { bkash: b, nagad: p.nagadNumber || p.number || b, qrBkash: p.bkashQr || p.qrUrl || '', qrNagad: p.nagadQr || '' };
+                try { localStorage.setItem('payInfoCache', JSON.stringify(payInfo)); } catch (e) {}
+                applyPayInfo();
+            }, e => console.warn('Payment info not available:', e));
+        }
+        document.addEventListener('DOMContentLoaded', applyPayInfo);
     </script>
 </body>
 
