@@ -4,7 +4,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>App Vault - Premium Store</title>
+    <title>MODZ PRO - Premium Store</title>
+
+    <!-- Link preview (Facebook, WhatsApp, Messenger, Telegram) ও ট্যাব আইকন -->
+    <meta name="description" content="MODZ PRO - Premium Store">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://modzpro.vercel.app/">
+    <meta property="og:site_name" content="MODZ PRO">
+    <meta property="og:title" content="MODZ PRO - Premium Store">
+    <meta property="og:description" content="MODZ PRO - Premium Store">
+    <meta property="og:image" content="https://modzpro.vercel.app/logo.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:image" content="https://modzpro.vercel.app/logo.png">
+    <link rel="icon" type="image/png" href="/logo.png">
+    <link rel="apple-touch-icon" href="/logo.png">
 
     <!-- ==========================================
          ONESIGNAL PUSH NOTIFICATION SETUP
@@ -1808,7 +1824,7 @@
     <header class="app-header">
         <div style="display: contents;" class="mobile-header-wrapper">
             <div class="logo" onclick="switchView('home')">
-                <i class="fa-solid fa-layer-group" id="site-brand-icon"></i> <span id="site-brand-name">App Vault</span>
+                <i class="fa-solid fa-layer-group" id="site-brand-icon"></i> <span id="site-brand-name">MODZ PRO</span>
             </div>
             <div class="search-bar">
                 <i class="fa-solid fa-search"></i>
@@ -1921,14 +1937,15 @@
                         <span style="font-weight: 500;"><i class="fa-solid fa-user-pen" style="color: var(--text-secondary); margin-right: 8px;"></i> Edit Profile</span>
                         <i class="fa-solid fa-chevron-right" style="color: var(--text-secondary); font-size: 0.9rem;"></i>
                     </div>
-                    <div class="setting-row" style="cursor: pointer;" onclick="alert('Contact Support: admin@example.com')">
+                    <div class="setting-row" id="row-help" style="cursor: pointer; display:none;" onclick="openHelpSupport()">
                         <span style="font-weight: 500;"><i class="fa-solid fa-headset" style="color: #3b82f6; margin-right: 8px;"></i> Help & Support</span>
                         <i class="fa-solid fa-chevron-right" style="color: var(--text-secondary); font-size: 0.9rem;"></i>
                     </div>
-                    <div class="setting-row" style="cursor: pointer;" onclick="alert('Privacy Policy Info...')">
+                    <div class="setting-row" id="row-privacy" style="cursor: pointer; display:none;" onclick="openPrivacyPolicy()">
                         <span style="font-weight: 500;"><i class="fa-solid fa-shield-halved" style="color: var(--premium-color); margin-right: 8px;"></i> Privacy Policy</span>
                         <i class="fa-solid fa-chevron-right" style="color: var(--text-secondary); font-size: 0.9rem;"></i>
                     </div>
+                    <div id="extra-menu-rows"></div>
                 </div>
 
                 <!-- ADDED PURCHASES TAB FOR APP HISTORY -->
@@ -1988,6 +2005,15 @@
     </main>
 
     <!-- NEW ADDITIONS: MODALS -->
+
+    <!-- INFO MODAL (Privacy Policy / text pages from admin) -->
+    <div id="info-modal" class="custom-modal">
+        <div class="modal-box" style="max-width: 560px; padding: 25px; text-align: left;">
+            <span class="close-modal-btn" onclick="closeModals()">&times;</span>
+            <h3 id="info-modal-title" style="margin-bottom: 14px;"></h3>
+            <div id="info-modal-body" style="max-height: 60vh; overflow-y: auto; white-space: pre-wrap; line-height: 1.7; color: var(--text-secondary); font-size: .92rem; word-break: break-word;"></div>
+        </div>
+    </div>
 
     <!-- AVATAR SELECTION MODAL -->
     <div id="avatar-modal" class="custom-modal">
@@ -2052,11 +2078,15 @@
             <div id="pay-step-2" class="payment-step">
                 <img id="gateway-logo" src="" alt="Gateway" style="width: 100px; margin: 0 auto 15px auto; display: block;">
 
+                <div class="pay-via" id="pay-via" style="display:none;"><button class="on" onclick="setPayVia('num')">নম্বরে Send Money</button><button onclick="setPayVia('qr')">QR স্ক্যান</button></div>
+                <div id="pay-qr-box" style="margin-bottom:14px;display:none;"></div>
                 <div style="background: rgba(0,0,0,0.15); padding: 15px; border-radius: var(--radius-md); margin-bottom: 20px; text-align: center;">
+                    <div id="pay-num-part">
                     <p style="font-size: 0.9rem; margin-bottom: 5px;">Merchant Account</p>
                     <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
                         <h3 style="letter-spacing: 1px; margin: 0;" id="admin-pay-number">01600678966</h3>
                         <i class="fa-regular fa-copy" onclick="copyAdminNumber()" style="cursor: pointer; font-size: 1.2rem; padding: 5px;" title="Copy Number"></i>
+                    </div>
                     </div>
                     <p style="font-size: 1.1rem; margin-top: 10px; font-weight: bold;">
                         Amount: <span id="pay-amount"></span>
@@ -2065,7 +2095,6 @@
                     <div id="pay-discount-note" style="display:none; margin-top:8px; font-size:0.8rem; font-weight:700;">Previous buyer discount applied</div>
                 </div>
 
-                <div id="pay-qr-box" style="margin-bottom:14px;"></div>
                 <div id="pay-inputs">
                     <input type="number" id="sender-number-field" class="pay-input" placeholder="Sender Account Number">
                     <input type="text" id="trx-id-field" class="pay-input" placeholder="Transaction ID (TrxID)">
@@ -2103,7 +2132,7 @@
             <button class="cat-dialog-close" onclick="closeCategoryDialog()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
             <div class="cat-dialog-brand">
                 <div class="cat-dialog-logo" id="cat-dialog-logo"><i class="fa-solid fa-layer-group"></i></div>
-                <div class="cat-dialog-site" id="cat-dialog-site">App Vault</div>
+                <div class="cat-dialog-site" id="cat-dialog-site">MODZ PRO</div>
             </div>
             <div class="cat-dialog-divider"></div>
             <h3 class="cat-dialog-title" id="cat-dialog-title"></h3>
@@ -2343,6 +2372,7 @@
             fetchAppsFromFirebase();
             listenCategoryDialogs();
             listenMaintenance();
+            listenLegal();
             listenPaymentInfo();
         });
 
@@ -2587,6 +2617,74 @@
             }
         }
 
+        // ===== Help & Support / Privacy Policy / extra menu (managed from admin: settings/legal) =====
+        let legalCfg = {};
+        function safeLink(u) {
+            try {
+                const url = new URL(String(u || '').trim());
+                return ['http:', 'https:', 'tg:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '';
+            } catch (e) { return ''; }
+        }
+        function listenLegal() {
+            const { doc, onSnapshot } = window.firestoreDB;
+            onSnapshot(doc(window.firebaseDb, "settings", "legal"), (snap) => {
+                legalCfg = snap.exists() ? snap.data() : {};
+                renderLegalMenu();
+            }, (e) => console.warn("Legal settings not available:", e));
+        }
+        function renderLegalMenu() {
+            const help = document.getElementById('row-help');
+            const priv = document.getElementById('row-privacy');
+            if (help) help.style.display = safeLink(legalCfg.supportUrl) ? '' : 'none';
+            if (priv) priv.style.display = String(legalCfg.privacyPolicy || '').trim() ? '' : 'none';
+            const box = document.getElementById('extra-menu-rows');
+            if (!box) return;
+            box.innerHTML = '';
+            (Array.isArray(legalCfg.extraItems) ? legalCfg.extraItems : []).slice(0, 5).forEach((it, i) => {
+                if (!it || !String(it.title || '').trim() || !String(it.value || '').trim()) return;
+                if (it.type === 'link' && !safeLink(it.value)) return;
+                const row = document.createElement('div');
+                row.className = 'setting-row';
+                row.style.cursor = 'pointer';
+                const span = document.createElement('span');
+                span.style.fontWeight = '500';
+                const ic = document.createElement('i');
+                ic.className = 'fa-solid ' + (it.type === 'link' ? 'fa-link' : 'fa-circle-info');
+                ic.style.cssText = 'color: var(--primary-color); margin-right: 8px;';
+                span.appendChild(ic);
+                span.appendChild(document.createTextNode(' ' + it.title));
+                const chev = document.createElement('i');
+                chev.className = 'fa-solid fa-chevron-right';
+                chev.style.cssText = 'color: var(--text-secondary); font-size: 0.9rem;';
+                row.appendChild(span);
+                row.appendChild(chev);
+                row.onclick = () => openExtraItem(i);
+                box.appendChild(row);
+            });
+        }
+        function openLink(u) {
+            if (/^(mailto:|tel:)/i.test(u)) location.href = u; else window.open(u, '_blank', 'noopener');
+        }
+        window.openInfoModal = function(title, text) {
+            document.getElementById('info-modal-title').textContent = title;
+            document.getElementById('info-modal-body').textContent = text;
+            document.getElementById('info-modal').style.display = 'flex';
+        };
+        window.openHelpSupport = function() {
+            const u = safeLink(legalCfg.supportUrl);
+            if (u) openLink(u);
+        };
+        window.openPrivacyPolicy = function() {
+            const t = String(legalCfg.privacyPolicy || '').trim();
+            if (t) openInfoModal('Privacy Policy', t);
+        };
+        window.openExtraItem = function(i) {
+            const it = (legalCfg.extraItems || [])[i];
+            if (!it) return;
+            if (it.type === 'link') { const u = safeLink(it.value); if (u) openLink(u); }
+            else openInfoModal(it.title, String(it.value || ''));
+        };
+
         function listenMaintenance() {
             const { doc, onSnapshot } = window.firestoreDB;
             onSnapshot(doc(window.firebaseDb, "settings", "maintenance"), (snap) => {
@@ -2625,11 +2723,12 @@
         // ===== Site name + logo everywhere (header, title, install shortcut) =====
         let _manifestUrl = '';
         function applySiteBrand() {
-            const name = (siteBrand.siteName || '').trim() || 'App Vault';
+            const name = (siteBrand.siteName || '').trim() || 'MODZ PRO';
             const logo = safeUrl(siteBrand.logoUrl);
             try { localStorage.setItem('siteBrandCache', JSON.stringify({ siteName: siteBrand.siteName || '', logoUrl: siteBrand.logoUrl || '' })); } catch (e) {}
 
             document.title = name + ' - Premium Store';
+            renderProfileAvatar();
             const nameEl = document.getElementById('site-brand-name');
             if (nameEl) nameEl.textContent = name;
             const iconEl = document.getElementById('site-brand-icon');
@@ -2715,7 +2814,7 @@
                 logoBox.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
             }
 
-            document.getElementById('cat-dialog-site').textContent = siteBrand.siteName || 'App Vault';
+            document.getElementById('cat-dialog-site').textContent = siteBrand.siteName || 'MODZ PRO';
             document.getElementById('cat-dialog-title').textContent = cfg.title || '';
             document.getElementById('cat-dialog-desc').textContent = cfg.description || '';
 
@@ -2956,7 +3055,7 @@
                             ${detailsBadgeHTML}
                         </div>
                         <h1 class="details-title">${app.title || 'App Name'}</h1>
-                        <p class="details-dev">${app.developer || (siteBrand.siteName || 'App Vault') + ' Publisher'}</p>
+                        <p class="details-dev">${app.developer || (siteBrand.siteName || 'MODZ PRO') + ' Publisher'}</p>
                         
                         <div class="details-stats">
                             <div class="stat-item">
@@ -3019,6 +3118,7 @@
             document.getElementById('payment-modal').style.display = 'flex';
             document.querySelectorAll('.payment-step').forEach(el => el.classList.remove('active'));
             document.getElementById('pay-step-1').classList.add('active');
+            document.getElementById('payment-box').scrollTop = 0;
         };
 
         window.copyAdminNumber = function() {
@@ -3040,6 +3140,7 @@
         window.startPayment = function(method) {
             currentPayMethod = method;
             document.getElementById('admin-pay-number').textContent = payNumberFor(method);
+            payVia = 'num';
             applyPayInfo();
             const isBkash = method === 'bkash';
             const pricing = getAppPricing(currentAppForAction, currentAppPurchaseState);
@@ -3063,6 +3164,7 @@
 
             document.querySelectorAll('.payment-step').forEach(el => el.classList.remove('active'));
             document.getElementById('pay-step-2').classList.add('active');
+            document.getElementById('payment-box').scrollTop = 0;
         };
 
         window.processPayment = async function() {
@@ -3167,6 +3269,7 @@
 
             document.querySelectorAll('.payment-step').forEach(el => el.classList.remove('active'));
             document.getElementById('pay-step-3').classList.add('active');
+            document.getElementById('payment-box').scrollTop = 0;
 
             document.getElementById('payment-box').style.background = 'var(--surface-color)';
             document.getElementById('payment-box').style.color = 'var(--text-primary)';
@@ -3237,6 +3340,24 @@
             }
         };
 
+        // --- PROFILE PICTURE: app logo by default, user can change any time ---
+        let userPhotoUrl = '';
+        function renderProfileAvatar() {
+            const img = document.getElementById('profile-avatar-img');
+            const icon = document.getElementById('profile-avatar-icon');
+            if (!img || !icon) return;
+            const src = userPhotoUrl || safeUrl(siteBrand.logoUrl);
+            if (src) {
+                img.onerror = () => { img.style.display = 'none'; icon.style.display = 'flex'; };
+                img.src = src;
+                img.style.display = 'block';
+                icon.style.display = 'none';
+            } else {
+                img.style.display = 'none';
+                icon.style.display = 'flex';
+            }
+        }
+
         // --- AVATAR SELECTION LOGIC ---
         window.openAvatarSelection = async function() {
             if (!currentUser) {
@@ -3265,13 +3386,27 @@
             grid.innerHTML = avatarsToUse.map(url => `
                 <img src="${url}" onclick="selectAvatar('${url}')" style="width: 75px; height: 75px; border-radius: 50%; object-fit: cover; cursor: pointer; border: 3px solid transparent; transition: var(--transition); box-shadow: var(--shadow-sm);" onmouseover="this.style.borderColor='var(--primary-color)'; this.style.transform='scale(1.05)';" onmouseout="this.style.borderColor='transparent'; this.style.transform='scale(1)';">
             `).join('');
+            const logo = safeUrl(siteBrand.logoUrl);
+            if (logo) {
+                const tile = document.createElement('div');
+                tile.style.cssText = 'text-align:center; cursor:pointer;';
+                tile.onclick = () => selectAvatar('');
+                const im = document.createElement('img');
+                im.src = logo;
+                im.style.cssText = 'width:75px; height:75px; border-radius:50%; object-fit:cover; border:3px solid var(--primary-color); box-shadow:var(--shadow-sm);';
+                const lb = document.createElement('div');
+                lb.textContent = 'App logo (default)';
+                lb.style.cssText = 'font-size:.7rem; color:var(--text-secondary); margin-top:4px;';
+                tile.appendChild(im);
+                tile.appendChild(lb);
+                grid.prepend(tile);
+            }
         };
 
         window.selectAvatar = async function(url) {
             if (!currentUser) return;
-            document.getElementById('profile-avatar-img').src = url;
-            document.getElementById('profile-avatar-img').style.display = 'block';
-            document.getElementById('profile-avatar-icon').style.display = 'none';
+            userPhotoUrl = url || '';
+            renderProfileAvatar();
             closeModals();
             try {
                 const {
@@ -3451,7 +3586,7 @@
                 const userSnap = await getDoc(doc(window.firebaseDb, "users", currentUser.uid));
                 if (userSnap.exists()) {
                     userName = userSnap.data().name || "User";
-                    userPhoto = userSnap.data().photoUrl || "";
+                    userPhoto = userSnap.data().photoUrl || safeUrl(siteBrand.logoUrl) || "";
                 }
 
                 const reviewRef = doc(window.firebaseDb, "apps", currentAppForAction.id, "reviews", currentUser.uid);
@@ -3510,6 +3645,7 @@
             document.getElementById('payment-modal').style.display = 'none';
             document.getElementById('notification-modal').style.display = 'none';
             document.getElementById('avatar-modal').style.display = 'none';
+            const _im = document.getElementById('info-modal'); if (_im) _im.style.display = 'none';
             document.getElementById('edit-profile-modal').style.display = 'none';
             document.getElementById('payment-box').style.background = 'var(--surface-color)';
             document.getElementById('payment-box').style.color = 'var(--text-primary)';
@@ -3587,12 +3723,9 @@
 
             try {
                 const uDoc = await getDoc(doc(window.firebaseDb, "users", currentUser.uid));
-                if (uDoc.exists() && uDoc.data().photoUrl) {
-                    document.getElementById('profile-avatar-img').src = uDoc.data().photoUrl;
-                    document.getElementById('profile-avatar-img').style.display = 'block';
-                    document.getElementById('profile-avatar-icon').style.display = 'none';
-                }
-            } catch (e) {}
+                userPhotoUrl = (uDoc.exists() && uDoc.data().photoUrl) ? uDoc.data().photoUrl : '';
+            } catch (e) { userPhotoUrl = ''; }
+            renderProfileAvatar();
 
             document.getElementById('profile-purchase-count').textContent = userEntitlements.purchases.size;
             document.getElementById('profile-download-count').textContent = userEntitlements.downloads.size;
@@ -4357,7 +4490,7 @@
                 const h = new Date().getHours();
                 $('#hg').textContent = h < 5 ? '🌙 শুভ রাত্রি' : h < 12 ? '☀️ শুভ সকাল' : h < 17 ? '🌤️ শুভ দুপুর' : h < 20 ? '🌇 শুভ সন্ধ্যা' : '🌙 শুভ রাত্রি';
                 const nm = $('#profile-display-name').textContent;
-                $('#hn').textContent = (typeof currentUser !== 'undefined' && currentUser && nm && nm !== 'My Account') ? nm : 'Welcome to ' + (siteBrand.siteName || 'App Vault');
+                $('#hn').textContent = (typeof currentUser !== 'undefined' && currentUser && nm && nm !== 'My Account') ? nm : 'Welcome to ' + (siteBrand.siteName || 'MODZ PRO');
                 $('#hs').textContent = '🔥 ' + st.n + ' day streak';
                 $('#hc').textContent = '📦 ' + (typeof appsData !== 'undefined' ? appsData.length : 0) + ' items';
             }
@@ -4448,10 +4581,10 @@
                 b.className = 'btn-primary av-share';
                 b.innerHTML = '<i class="fa-solid fa-share-nodes"></i>';
                 b.onclick = async () => {
-                    const title = (document.querySelector('.details-title') || {}).textContent || (siteBrand.siteName || 'App Vault');
+                    const title = (document.querySelector('.details-title') || {}).textContent || (siteBrand.siteName || 'MODZ PRO');
                     const data = {
                         title,
-                        text: title + ' — ' + (siteBrand.siteName || 'App Vault') + ' এ দেখুন',
+                        text: title + ' — ' + (siteBrand.siteName || 'MODZ PRO') + ' এ দেখুন',
                         url: location.href
                     };
                     try {
@@ -5412,6 +5545,28 @@
         #qr-lightbox { position: fixed; inset: 0; z-index: 99999; background: rgba(0, 0, 0, .92); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 20px; }
         #qr-lightbox img { max-width: 92vw; max-height: 72vh; background: #fff; padding: 14px; border-radius: 18px; }
         #qr-lightbox span { color: #fff; opacity: .75; font-size: .85rem; }
+
+        .wl-dots { display: flex; gap: 6px; justify-content: center; margin: 14px 0 6px; }
+        .wl-dots i { width: 22px; height: 5px; border-radius: 5px; background: var(--border-color); transition: .3s; }
+        .wl-dots i.on { background: var(--primary-color); width: 34px; }
+        .wl-step { display: none; }
+        .wl-step.on { display: block; animation: wlIn .3s ease both; }
+        @keyframes wlIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+        .wl-q { font-size: 1.02rem; font-weight: 700; margin: 12px 0 6px; line-height: 1.5; }
+        .wl-go { margin: 16px 0 0 !important; }
+        .wl-back { display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; background: transparent; color: var(--text-secondary); font-weight: 600; cursor: pointer; }
+        .wl-methods div { padding: 22px 10px; font-size: 1.1rem; }
+        .wl-opt { display: flex; align-items: center; gap: 14px; padding: 16px; margin-top: 12px; border-radius: 16px; border: 1.5px solid var(--border-color); cursor: pointer; transition: .2s; }
+        .wl-opt:hover { border-color: var(--primary-color); transform: translateY(-2px); }
+        .wl-opt > i { font-size: 1.6rem; color: var(--primary-color); width: 34px; text-align: center; }
+        .wl-opt small { display: block; opacity: .7; margin-top: 2px; font-size: .78rem; }
+        .wl-numbox { text-align: center; padding: 18px; border-radius: 18px; margin-top: 10px; background: rgba(37, 99, 235, .08); border: 1px dashed var(--primary-color); }
+        .wl-amt { font-size: 1.9rem; font-weight: 800; color: #10b981; }
+        .wl-numbig { font-size: 1.6rem; font-weight: 800; letter-spacing: 2px; margin: 8px 0 12px; }
+        .wl-copy { border: none; padding: 10px 20px; border-radius: 12px; font-weight: 700; cursor: pointer; background: var(--primary-color); color: #fff; }
+        .pay-via { display: flex; gap: 8px; margin-bottom: 12px; }
+        .pay-via button { flex: 1; padding: 10px 6px; border-radius: 12px; border: 1.5px solid var(--border-color); background: transparent; color: inherit; font-weight: 700; font-size: .82rem; cursor: pointer; }
+        .pay-via button.on { background: var(--primary-color); color: #fff; border-color: transparent; }
         .pn-empty { grid-column: 1 / -1; text-align: center; padding: 50px 10px; color: var(--text-secondary); }
 
         /* ---------- Review layout fix ---------- */
@@ -5709,18 +5864,59 @@
         })();
     </script>
 
-    <!-- Wallet deposit -->
+    <!-- Wallet deposit (step by step) -->
     <div id="wallet-modal" onclick="if(event.target===this)closeDeposit()">
         <div class="wl-sheet">
-            <div style="display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Add Money</h3><i class="fa-solid fa-xmark" style="cursor:pointer;font-size:1.3rem;" onclick="closeDeposit()"></i></div>
-            <div class="wl-chips" id="wl-chips"></div>
-            <input type="number" id="wl-amount" class="wl-in" style="margin-top:0;" placeholder="Amount (৳20 - ৳10,000)" inputmode="numeric">
-            <div class="wl-methods"><div data-m="bkash" class="on" onclick="pickDepMethod('bkash')">bKash</div><div data-m="nagad" onclick="pickDepMethod('nagad')">Nagad</div></div>
-            <div class="wl-note">১. <b id="wl-m-name">bKash</b> অ্যাপ থেকে <b>Send Money</b> করুন এই নম্বরে: <b id="wl-num">01600678966</b> <i class="fa-regular fa-copy" style="cursor:pointer;" onclick="navigator.clipboard&&navigator.clipboard.writeText(payNumberFor(depMethod));this.className='fa-solid fa-check';"></i><br>২. নিচে যে নম্বর থেকে পাঠিয়েছেন সেটি ও TrxID দিন।<br>৩. অ্যাডমিন যাচাই করলে টাকা ব্যালেন্সে যুক্ত হবে।</div>
-            <div id="wl-qr-box"></div>
-            <input type="tel" id="wl-sender" class="wl-in" placeholder="Sender number (01XXXXXXXXX)" maxlength="11">
-            <input type="text" id="wl-trx" class="wl-in" placeholder="Transaction ID (TrxID)" maxlength="20" style="text-transform:uppercase;">
-            <button class="wl-pay" style="margin:16px 0 0;" id="wl-submit" onclick="submitDeposit()">Submit Deposit</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;" id="wl-title">Add Money</h3><i class="fa-solid fa-xmark" style="cursor:pointer;font-size:1.3rem;" onclick="closeDeposit()"></i></div>
+            <div class="wl-dots" id="wl-dots"><i></i><i></i><i></i><i></i><i></i></div>
+
+            <div class="wl-step on" data-s="1">
+                <p class="wl-q">কত টাকা যোগ করবেন?</p>
+                <div class="wl-chips" id="wl-chips"></div>
+                <input type="number" id="wl-amount" class="wl-in" style="margin-top:0;" placeholder="Amount (৳20 - ৳10,000)" inputmode="numeric">
+                <button class="wl-pay wl-go" onclick="depNext('1')">Next <i class="fa-solid fa-arrow-right"></i></button>
+            </div>
+
+            <div class="wl-step" data-s="2">
+                <p class="wl-q">পেমেন্ট মেথড বেছে নিন</p>
+                <div class="wl-methods">
+                    <div data-m="bkash" class="on" onclick="pickDepMethod('bkash')">bKash</div>
+                    <div data-m="nagad" onclick="pickDepMethod('nagad')">Nagad</div>
+                </div>
+                <button class="wl-pay wl-go" onclick="depNext('2')">Next <i class="fa-solid fa-arrow-right"></i></button>
+                <button class="wl-back" onclick="depBack()">← Back</button>
+            </div>
+
+            <div class="wl-step" data-s="3">
+                <p class="wl-q">কীভাবে টাকা পাঠাবেন?</p>
+                <div class="wl-opt" onclick="depVia('num')"><i class="fa-solid fa-mobile-screen-button"></i><div><b>নম্বরে Send Money</b><small>নম্বর কপি করে অ্যাপ থেকে পাঠান</small></div></div>
+                <div class="wl-opt" id="wl-opt-qr" onclick="depVia('qr')"><i class="fa-solid fa-qrcode"></i><div><b>QR স্ক্যান করুন</b><small>QR স্ক্যান বা ডাউনলোড করে পাঠান</small></div></div>
+                <button class="wl-back" onclick="depBack()">← Back</button>
+            </div>
+
+            <div class="wl-step" data-s="4n">
+                <p class="wl-q"><span class="wl-m-name2"></span> থেকে এই নম্বরে <b>Send Money</b> করুন</p>
+                <div class="wl-numbox"><div class="wl-amt">৳<span id="wl-amt-n">0</span></div><div class="wl-numbig" id="wl-num">01600678966</div>
+                    <button type="button" class="wl-copy" onclick="navigator.clipboard&&navigator.clipboard.writeText(payNumberFor(depMethod));this.textContent='✓ Copied'"><i class="fa-regular fa-copy"></i> Copy number</button></div>
+                <button class="wl-pay wl-go" onclick="depNext('4')">আমি টাকা পাঠিয়েছি <i class="fa-solid fa-arrow-right"></i></button>
+                <button class="wl-back" onclick="depBack()">← Back</button>
+            </div>
+
+            <div class="wl-step" data-s="4q">
+                <p class="wl-q"><span class="wl-m-name2"></span> দিয়ে QR স্ক্যান করে <b>৳<span id="wl-amt-q">0</span></b> পাঠান</p>
+                <div id="wl-qr-box"></div>
+                <button class="wl-pay wl-go" onclick="depNext('4')">আমি টাকা পাঠিয়েছি <i class="fa-solid fa-arrow-right"></i></button>
+                <button class="wl-back" onclick="depBack()">← Back</button>
+            </div>
+
+            <div class="wl-step" data-s="5">
+                <p class="wl-q">পেমেন্টের তথ্য দিন</p>
+                <input type="tel" id="wl-sender" class="wl-in" style="margin-top:0;" placeholder="যে নম্বর থেকে পাঠিয়েছেন (01XXXXXXXXX)" maxlength="11">
+                <input type="text" id="wl-trx" class="wl-in" placeholder="Transaction ID (TrxID)" maxlength="20" style="text-transform:uppercase;">
+                <div class="wl-note">অ্যাডমিন যাচাই করলে টাকা ব্যালেন্সে যুক্ত হবে।</div>
+                <button class="wl-pay wl-go" id="wl-submit" onclick="submitDeposit()">Submit Deposit</button>
+                <button class="wl-back" onclick="depBack()">← Back</button>
+            </div>
         </div>
     </div>
 
@@ -5800,18 +5996,46 @@
             } catch (e) { console.warn('Wallet error', e); }
         }
 
+        let depStack = ['1'], depVia_ = 'num', payVia = 'num';
+        function depShow(step) {
+            document.querySelectorAll('#wallet-modal .wl-step').forEach(e => e.classList.toggle('on', e.dataset.s === step));
+            const idx = { '1': 0, '2': 1, '3': 2, '4n': 3, '4q': 3, '5': 4 }[step];
+            document.querySelectorAll('#wl-dots i').forEach((d, k) => d.classList.toggle('on', k <= idx));
+            document.querySelectorAll('.wl-m-name2').forEach(e => e.textContent = depMethod === 'bkash' ? 'bKash' : 'Nagad');
+        }
+        function depGo(step) { depStack.push(step); depShow(step); }
+        window.depBack = function() { if (depStack.length > 1) { depStack.pop(); depShow(depStack[depStack.length - 1]); } };
+        window.depNext = function(from) {
+            if (from === '1') {
+                const amt = parseInt(document.getElementById('wl-amount').value, 10);
+                if (!amt || amt < 20 || amt > 10000) return alert('Amount must be between ৳20 and ৳10,000.');
+                ['wl-amt-n', 'wl-amt-q'].forEach(id => document.getElementById(id).textContent = amt.toLocaleString());
+                depGo('2');
+            } else if (from === '2') {
+                applyPayInfo();
+                if (payQrFor(depMethod)) { document.getElementById('wl-opt-qr').style.display = 'flex'; depGo('3'); }
+                else { document.getElementById('wl-opt-qr').style.display = 'none'; depGo('4n'); }
+            } else if (from === '4') depGo('5');
+        };
+        window.depVia = function(v) { depGo(v === 'qr' ? '4q' : '4n'); };
+
         window.openDeposit = function() {
             if (!currentUser) { alert('Please login first.'); switchView('auth'); return; }
             document.getElementById('wl-chips').innerHTML = [50, 100, 200, 500, 1000].map(v => `<button type="button" onclick="document.getElementById('wl-amount').value=${v};this.parentNode.querySelectorAll('button').forEach(b=>b.classList.remove('on'));this.classList.add('on');">৳${v}</button>`).join('');
+            depStack = ['1']; depShow('1'); applyPayInfo();
             document.getElementById('wallet-modal').style.display = 'flex';
         };
         window.closeDeposit = function() { document.getElementById('wallet-modal').style.display = 'none'; };
         window.pickDepMethod = function(m) {
             depMethod = m;
             document.querySelectorAll('.wl-methods div').forEach(d => d.classList.toggle('on', d.dataset.m === m));
-            document.getElementById('wl-m-name').textContent = m === 'bkash' ? 'bKash' : 'Nagad';
-            document.getElementById('wl-num').textContent = payNumberFor(m);
             applyPayInfo();
+        };
+        window.setPayVia = function(v) {
+            payVia = v;
+            document.getElementById('pay-num-part').style.display = v === 'qr' ? 'none' : 'block';
+            document.getElementById('pay-qr-box').style.display = v === 'qr' ? 'block' : 'none';
+            document.querySelectorAll('#pay-via button').forEach((b, k) => b.classList.toggle('on', (k === 1) === (v === 'qr')));
         };
         window.submitDeposit = async function() {
             const amount = parseInt(document.getElementById('wl-amount').value, 10);
@@ -5826,7 +6050,7 @@
                 const { doc, setDoc, serverTimestamp } = window.firestoreDB;
                 await setDoc(doc(window.firebaseDb, 'deposits', 'DEP' + Date.now()), { userId: currentUser.uid, userEmail: currentUser.email || '', amount, method: depMethod, senderNumber: sender, trxId: trx, receiverNumber: payNumberFor(currentPayMethod), status: 'pending', timestamp: serverTimestamp() });
                 if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) fetch(APP_CONFIG.WORKER_URL + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: '💰 WALLET DEPOSIT', user: currentUser.email || '', amount, method: depMethod, sender, trxId: trx }) }).catch(() => {});
-                closeDeposit();
+                closeDeposit(); depStack = ['1']; depShow('1');
                 ['wl-amount', 'wl-sender', 'wl-trx'].forEach(i => document.getElementById(i).value = '');
                 alert('✅ ডিপোজিট রিকোয়েস্ট জমা হয়েছে। যাচাইয়ের পর ব্যালেন্সে যুক্ত হবে।');
                 refreshWallet();
@@ -5883,7 +6107,11 @@
             const wn = document.getElementById('wl-num');
             if (wn) wn.textContent = payNumberFor(depMethod);
             const w = document.getElementById('wl-qr-box'); if (w) w.innerHTML = qrHTML(depMethod);
-            const p2 = document.getElementById('pay-qr-box'); if (p2) p2.innerHTML = qrHTML(currentPayMethod || 'bkash');
+            const pm = currentPayMethod || 'bkash';
+            const p2 = document.getElementById('pay-qr-box'); if (p2) p2.innerHTML = qrHTML(pm);
+            const pv = document.getElementById('pay-via');
+            if (pv) { const has = !!payQrFor(pm); pv.style.display = has ? 'flex' : 'none'; setPayVia(has ? payVia : 'num'); }
+            const wq = document.getElementById('wl-opt-qr'); if (wq) wq.style.display = payQrFor(depMethod) ? 'flex' : 'none';
         }
         window.viewQR = function(m) {
             const url = payQrFor(m);
@@ -5920,6 +6148,29 @@
         }
         document.addEventListener('DOMContentLoaded', applyPayInfo);
     </script>
+    <style>
+        /* ===== Payment popup scroll fix ===== */
+        #payment-modal { padding: 12px 0; }
+        #payment-modal #payment-box {
+            max-height: calc(100vh - 24px);
+            max-height: calc(100dvh - 24px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+        }
+        /* স্ক্রল করলেও ক্লোজ বাটন উপরে থাকবে */
+        #payment-modal #payment-box > .close-modal-btn {
+            position: sticky;
+            top: 0 !important;
+            right: 0 !important;
+            margin: -20px -14px -14px auto;
+            z-index: 10;
+            background: rgba(0, 0, 0, .35);
+            color: #fff !important;
+        }
+    </style>
 </body>
 
 </html>
