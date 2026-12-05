@@ -29,7 +29,7 @@
       /* ====== আপনাকে শুধু এই দুটো বসাতে হবে ====== */
       window.APP_CONFIG = {
         ONESIGNAL_APP_ID: "184f32d7-0657-44d7-b071-02bea4758d6b",
-        WORKER_URL: "https://YOUR-WORKER.workers.dev"
+        WORKER_URL: "https://muddy-hall-32e3.ronivai09000.workers.dev"
       };
     </script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -5924,28 +5924,43 @@
     <div id="push-prompt" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;max-width:420px;margin:0 auto;z-index:9000;background:var(--surface-color,#fff);color:var(--text-primary,#111);border:1px solid var(--border-color,#e5e7eb);border-radius:18px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.25);">
         <div style="display:flex;gap:12px;align-items:center;">
             <div style="flex:0 0 46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;"><i class="fa-solid fa-bell"></i></div>
-            <div style="flex:1;min-width:0;"><div style="font-weight:700;">Get notified about new apps</div><div style="font-size:.85rem;opacity:.7;margin-top:2px;">New apps and updates, right on your phone.</div></div>
+            <div style="flex:1;min-width:0;"><div style="font-weight:700;">Get notified about new apps</div><div id="push-prompt-text" style="font-size:.85rem;opacity:.7;margin-top:2px;">New apps and updates, right on your phone.</div></div>
         </div>
         <div style="display:flex;gap:10px;margin-top:14px;">
             <button onclick="pushPromptAnswer(false)" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--border-color,#e5e7eb);background:transparent;color:inherit;font-weight:600;cursor:pointer;">Later</button>
-            <button onclick="pushPromptAnswer(true)" style="flex:1;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:700;cursor:pointer;">Allow</button>
+            <button id="push-prompt-allow" onclick="pushPromptAnswer(true)" style="flex:1;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font-weight:700;cursor:pointer;">Allow</button>
         </div>
     </div>
     <script>
+        // নোটিফিকেশন অন না থাকলে প্রতিবার ওয়েবসাইটে ঢুকলে অনুরোধ দেখাবে
         function pushPromptAnswer(allow) {
-            document.getElementById('push-prompt').style.display = 'none';
-            try { localStorage.setItem('pushAsked', String(Date.now())); } catch (e) {}
-            if (allow && window.__os) window.__os.Notifications.requestPermission();
+            const box = document.getElementById('push-prompt');
+            const os = window.__os;
+            box.style.display = 'none';
+            if (!allow || !os) return;
+            if (os.Notifications.permissionNative === 'denied') return;
+            if (os.Notifications.permission) os.User.PushSubscription.optIn();
+            else os.Notifications.requestPermission();
         }
-        setTimeout(() => {
-            try {
-                if (!window.__os || window.__os.Notifications.permission) return;
-                const last = Number(localStorage.getItem('pushAsked') || 0);
-                if (Date.now() - last < 3 * 864e5) return;
-                if (window.__os.Notifications.permissionNative === 'denied') return;
-                document.getElementById('push-prompt').style.display = 'block';
-            } catch (e) {}
-        }, 6000);
+        (function () {
+            let tries = 0;
+            const timer = setInterval(() => {
+                const os = window.__os;
+                if (!os) { if (++tries > 30) clearInterval(timer); return; }
+                clearInterval(timer);
+                try {
+                    if (!os.Notifications.isPushSupported()) return;
+                    if (os.Notifications.permission && os.User.PushSubscription.optedIn) return;
+                    const box = document.getElementById('push-prompt');
+                    if (os.Notifications.permissionNative === 'denied') {
+                        // ব্লক করা থাকলে ব্রাউজার আর অনুমতি চাইতে দেয় না, তাই নিয়ম দেখানো হয়
+                        document.getElementById('push-prompt-text').textContent = 'নোটিফিকেশন ব্লক করা আছে। ব্রাউজারের Site settings থেকে Notifications "Allow" করুন।';
+                        document.getElementById('push-prompt-allow').textContent = 'ঠিক আছে';
+                    }
+                    box.style.display = 'block';
+                } catch (e) { console.log(e); }
+            }, 1000);
+        })();
     </script>
     <script>
         // ---------- WALLET ----------
@@ -6171,6 +6186,66 @@
             color: #fff !important;
         }
     </style>
+    <script>
+        // ---------- ফ্রি অ্যাপ ডাউনলোডের আগে রেটিং (প্রতি অ্যাপে একবার) ----------
+        (function () {
+            let pendingApp = null, checking = false;
+            const direct = window.downloadAppById;
+            const close = window.closeModals;
+            const submit = window.submitReview;
+            const open = id => direct(id);
+
+            window.downloadAppById = async function (appId) {
+                const app = appsData.find(a => a.id === appId);
+                if (!app || isPaidApp(app) || !app.fileUrl || app.fileUrl === '#') return open(appId);
+                if (!currentUser) {
+                    alert('ফ্রি ডাউনলোড করতে আগে লগইন করুন, তারপর রেটিং দিন।');
+                    switchView('auth');
+                    return;
+                }
+                if (userEntitlements.downloads.has(appId)) return open(appId);
+                if (checking) return;
+                checking = true;
+                let done = false;
+                try {
+                    const { doc, getDoc } = window.firestoreDB;
+                    const base = ['users', currentUser.uid];
+                    const [d, r] = await Promise.all([
+                        getDoc(doc(window.firebaseDb, ...base, 'downloads', appId)),
+                        getDoc(doc(window.firebaseDb, ...base, 'ratings', appId))
+                    ]);
+                    done = d.exists() || r.exists();
+                } catch (e) { console.error(e); }
+                checking = false;
+                if (done) return open(appId);
+                window.openRatingModal(appId);
+                pendingApp = appId;
+                document.getElementById('rating-modal-title').textContent = 'রেটিং দিয়ে ফ্রি ডাউনলোড করুন';
+                document.getElementById('submit-review-btn').textContent = 'Submit & Download';
+            };
+
+            window.closeModals = function () {
+                pendingApp = null;
+                return close.apply(this, arguments);
+            };
+
+            window.submitReview = function () {
+                // ডাউনলোড সাথে সাথে শুরু হয়, যাতে মোবাইল ব্রাউজার আটকে না দেয়
+                if (pendingApp && currentSelectedRating > 0) {
+                    const id = pendingApp;
+                    pendingApp = null;
+                    open(id);
+                }
+                return submit.apply(this, arguments);
+            };
+
+            // রিভিউ এডিট বা সাধারণ রিভিউ লিখলে ডাউনলোড হবে না
+            ['openRatingModal', 'editMyReview'].forEach(name => {
+                const fn = window[name];
+                window[name] = function () { pendingApp = null; return fn.apply(this, arguments); };
+            });
+        })();
+    </script>
 </body>
 
 </html>
