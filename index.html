@@ -1816,6 +1816,140 @@
             }
         }
     </style>
+    <style>
+        /* ===== ADDED: verified badge, banners, notice, popup, My Order, ratings page ===== */
+        .logo { position: relative; }
+        .vbadge {
+            position: absolute; left: -7px; top: -7px; width: 15px; height: 15px;
+            border-radius: 50%; background: #1d9bf0; color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: .52rem; line-height: 1; border: 2px solid var(--surface-color);
+            box-sizing: content-box; z-index: 2; pointer-events: none;
+        }
+        .bell-wrap { position: relative; display: inline-flex; }
+        .bell-wrap b {
+            display: none; position: absolute; top: 5px; right: 5px; width: 10px; height: 10px;
+            border-radius: 50%; background: #ef4444; border: 2px solid var(--surface-color);
+            box-sizing: content-box; pointer-events: none;
+        }
+        .bell-wrap.has-new b { display: block; }
+        @media (max-width: 768px) { .desk-only { display: none !important; } }
+
+        /* ----- sliding notice ----- */
+        .hn-bar {
+            --hn-color: #e11d48;
+            display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; margin-bottom: 16px;
+            border-radius: 999px; color: #fff; overflow: hidden;
+            background: linear-gradient(90deg, var(--hn-color), color-mix(in srgb, var(--hn-color) 70%, #7c3aed));
+            box-shadow: 0 10px 24px -14px var(--hn-color);
+        }
+        .hn-bar[hidden] { display: none; }
+        .hn-label {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 7px; background: #fff; color: var(--hn-color);
+            font-weight: 800; font-size: .76rem; padding: 7px 14px; border-radius: 999px; letter-spacing: .3px;
+        }
+        .hn-label::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: hnPulse 1.5s ease-in-out infinite; }
+        @keyframes hnPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+        .hn-view { position: relative; flex: 1; min-width: 0; height: 1.6em; overflow: hidden; }
+        .hn-text {
+            position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1.6em; font-size: .92rem; font-weight: 600;
+            transform: translateX(var(--hn-from, 100vw)); will-change: transform;
+            animation: hnMove var(--hn-dur, 14s) linear infinite;
+        }
+        @keyframes hnMove { from { transform: translateX(var(--hn-from, 100vw)); } to { transform: translateX(var(--hn-to, -100%)); } }
+        .hn-x {
+            flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer;
+            background: rgba(255, 255, 255, .92); color: var(--hn-color); font-size: .72rem;
+            display: flex; align-items: center; justify-content: center;
+        }
+        @media (prefers-reduced-motion: reduce) { .hn-text { animation-duration: 40s; } }
+
+        /* ----- banners ----- */
+        .hb-wrap { position: relative; margin-bottom: 22px; border-radius: 22px; overflow: hidden; background: var(--surface-color); box-shadow: var(--shadow-md); }
+        .hb-wrap[hidden] { display: none; }
+        .hb-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .hb-track::-webkit-scrollbar { display: none; }
+        .hb-slide { flex: 0 0 100%; scroll-snap-align: center; aspect-ratio: 16 / 7; max-height: 380px; background: var(--border-color); }
+        .hb-slide.link { cursor: pointer; }
+        .hb-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .hb-dots { position: absolute; left: 0; right: 0; bottom: 9px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+        .hb-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .55); transition: all .25s; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+        .hb-dots i.on { width: 18px; border-radius: 6px; background: #fff; }
+
+        /* ----- popup ----- */
+        #av-popup {
+            position: fixed; inset: 0; z-index: 3000; display: none; flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; padding: 18px; background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px);
+        }
+        #av-popup.show { display: flex; }
+        .pp-card {
+            width: min(94vw, 420px); max-height: 80vh; overflow-y: auto; border-radius: 22px; background: var(--surface-color);
+            color: var(--text-primary); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .6); animation: ppIn .28s ease;
+        }
+        @keyframes ppIn { from { transform: translateY(14px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+        .pp-card img { width: 100%; display: block; max-height: 48vh; object-fit: cover; }
+        .pp-body { padding: 18px 20px 20px; }
+        .pp-title { font-size: 1.02rem; font-weight: 700; line-height: 1.55; white-space: pre-line; word-break: break-word; }
+        .pp-join {
+            margin-top: 14px; border: none; cursor: pointer; background: var(--primary-color); color: #fff; font-weight: 700;
+            padding: 12px 26px; border-radius: 12px; font-size: .98rem;
+        }
+        .pp-close {
+            border: none; cursor: pointer; background: #f97316; color: #fff; font-weight: 800; letter-spacing: .4px;
+            padding: 12px 34px; border-radius: 999px; font-size: 1rem; box-shadow: 0 10px 24px -10px #f97316;
+        }
+
+        /* ----- My Order ----- */
+        .mo-head h2 { font-size: 1.5rem; margin-bottom: 4px; }
+        .mo-head p { color: var(--text-secondary); font-size: .9rem; margin-bottom: 16px; }
+        .mo-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 16px; margin-bottom: 18px; }
+        .mo-tab {
+            border: none; background: none; color: var(--text-secondary); font-weight: 700; font-size: .9rem; cursor: pointer;
+            padding: 11px 8px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .mo-tab b { background: var(--bg-color); color: var(--text-secondary); font-size: .72rem; padding: 2px 8px; border-radius: 999px; }
+        .mo-tab.active { background: var(--primary-color); color: #fff; }
+        .mo-tab.active b { background: rgba(255, 255, 255, .25); color: #fff; }
+        .mo-list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
+        .mo-empty { text-align: center; color: var(--text-secondary); padding: 46px 16px; }
+        .mo-empty i { font-size: 2.2rem; opacity: .45; display: block; margin-bottom: 12px; }
+        .mo-card { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 18px; padding: 14px; box-shadow: var(--shadow-sm); }
+        .mo-top { display: flex; gap: 12px; align-items: center; }
+        .mo-ic { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: 0 0 auto; background: var(--bg-color); display: flex; align-items: center; justify-content: center; color: var(--primary-color); font-size: 1.3rem; }
+        .mo-info { flex: 1; min-width: 0; }
+        .mo-info h4 { font-size: 1rem; overflow-wrap: anywhere; }
+        .mo-info p { font-size: .8rem; color: var(--text-secondary); margin-top: 3px; }
+        .mo-pill { flex: 0 0 auto; font-size: .74rem; font-weight: 800; padding: 5px 11px; border-radius: 999px; text-transform: capitalize; }
+        .mo-pill.pending { background: rgba(245, 158, 11, .15); color: #d97706; }
+        .mo-pill.approved { background: rgba(16, 185, 129, .15); color: #059669; }
+        .mo-pill.rejected { background: rgba(239, 68, 68, .15); color: #dc2626; }
+        .mo-note { margin-top: 12px; font-size: .85rem; color: var(--text-secondary); line-height: 1.55; display: flex; gap: 8px; align-items: flex-start; }
+        .mo-note.bad { color: #dc2626; }
+        .mo-dl {
+            margin-top: 12px; width: 100%; border: none; cursor: pointer; background: var(--primary-color); color: #fff; font-weight: 700;
+            padding: 12px; border-radius: 12px; font-size: .95rem; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .mo-dl:disabled { opacity: .5; cursor: not-allowed; }
+        .mo-key { margin-top: 12px; border: 1.5px dashed var(--primary-color); border-radius: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--primary-color) 7%, transparent); }
+        .mo-key small { display: block; color: var(--text-secondary); font-weight: 700; font-size: .72rem; margin-bottom: 6px; }
+        .mo-key code { display: block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .98rem; font-weight: 700; white-space: pre-wrap; word-break: break-all; user-select: all; -webkit-user-select: all; color: var(--text-primary); }
+        .mo-copy { margin-top: 10px; border: none; cursor: pointer; background: var(--primary-color); color: #fff; font-weight: 700; font-size: .85rem; padding: 9px 16px; border-radius: 10px; display: inline-flex; gap: 7px; align-items: center; }
+
+        /* ----- ratings: reply + see-all ----- */
+        .review-reply { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--primary-color); border-radius: 0 10px 10px 0; background: var(--bg-color); }
+        .review-reply .rr-head { font-size: .76rem; font-weight: 800; color: var(--primary-color); display: flex; gap: 6px; align-items: center; }
+        .review-reply .rr-text { margin-top: 4px; font-size: .9rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); }
+        .rv-more {
+            width: 100%; margin-top: 4px; border: 1.5px solid var(--border-color); background: var(--surface-color); color: var(--primary-color);
+            font-weight: 800; font-size: .95rem; padding: 13px; border-radius: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .rv-more:hover { border-color: var(--primary-color); }
+        .rvp-head { display: flex; gap: 14px; align-items: center; margin: 6px 0 18px; }
+        .rvp-head img, .rvp-head .rvp-ic { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background: var(--surface-color); display: flex; align-items: center; justify-content: center; color: var(--primary-color); }
+        .rvp-head h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
+        .rvp-head p { color: var(--text-secondary); font-size: .88rem; margin-top: 3px; }
+        .rvp-head p i { color: #f59e0b; }
+    </style>
 </head>
 
 <body>
@@ -1824,6 +1958,7 @@
     <header class="app-header">
         <div style="display: contents;" class="mobile-header-wrapper">
             <div class="logo" onclick="switchView('home')">
+                <b class="vbadge" id="vbadge" title="Verified"><i class="fa-solid fa-check"></i></b>
                 <i class="fa-solid fa-layer-group" id="site-brand-icon"></i> <span id="site-brand-name">MODZ PRO</span>
             </div>
             <div class="search-bar">
@@ -1831,7 +1966,8 @@
                 <input type="text" id="searchInput" placeholder="Search All Games & Apps...">
             </div>
             <div class="header-actions">
-                <i class="fa-solid fa-bell" onclick="openNotifications()"></i>
+                <i class="fa-solid fa-bag-shopping desk-only" title="My Orders" onclick="switchView('orders')"></i>
+                <span class="bell-wrap" id="bell-wrap"><i class="fa-solid fa-bell" onclick="openNotifications()"></i><b></b></span>
                 <i class="fa-solid fa-circle-user" onclick="switchView('profile')"></i>
             </div>
         </div>
@@ -1842,6 +1978,16 @@
 
         <!-- ================= HOME VIEW ================= -->
         <section id="home-view" class="view active">
+
+            <!-- Sliding notice (set from admin: Home Control) -->
+            <div class="hn-bar" id="home-notice" hidden>
+                <div class="hn-label" id="hn-label">NOTICE</div>
+                <div class="hn-view" id="hn-view"><span class="hn-text" id="hn-text"></span></div>
+                <button class="hn-x" id="hn-x" type="button" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Banners (set from admin: Home Control) -->
+            <div class="hb-wrap" id="home-banners" hidden></div>
 
             <!-- Categories Navigation -->
             <div class="categories-nav">
@@ -2002,6 +2148,29 @@
             </div>
         </section>
 
+        <!-- ================= MY ORDER VIEW ================= -->
+        <section id="orders-view" class="view hidden">
+            <div class="mo-head">
+                <h2>My Order</h2>
+                <p>Your purchases, payment status and panel keys.</p>
+            </div>
+            <div class="mo-tabs">
+                <button class="mo-tab active" type="button" data-t="apps"><i class="fa-solid fa-mobile-screen-button"></i> App Orders <b id="mo-c-apps">0</b></button>
+                <button class="mo-tab" type="button" data-t="keys"><i class="fa-solid fa-key"></i> Panel Keys <b id="mo-c-keys">0</b></button>
+            </div>
+            <div id="mo-apps" class="mo-list"></div>
+            <div id="mo-keys" class="mo-list" style="display:none;"></div>
+        </section>
+
+        <!-- ================= ALL RATINGS VIEW ================= -->
+        <section id="reviews-view" class="view hidden">
+            <button class="btn-back" type="button" onclick="closeAllReviews()">
+                <i class="fa-solid fa-arrow-left"></i> Back
+            </button>
+            <div class="rvp-head" id="rvp-head"></div>
+            <div id="all-reviews-list"></div>
+        </section>
+
     </main>
 
     <!-- NEW ADDITIONS: MODALS -->
@@ -2141,6 +2310,12 @@
                 <span id="cat-dialog-btn-text">Continue</span> <i class="fa-solid fa-arrow-right"></i>
             </button>
         </div>
+    </div>
+
+    <!-- POPUP (set from admin: Home Control) -->
+    <div id="av-popup" role="dialog" aria-modal="true">
+        <div class="pp-card"></div>
+        <button class="pp-close" type="button" onclick="closePopup()"><i class="fa-solid fa-xmark"></i> CLOSE</button>
     </div>
 
     <!-- Template for App Cards -->
@@ -2396,7 +2571,7 @@
         window.switchView = function(viewId) {
             document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
 
-            if (viewId === 'profile' && !currentUser) {
+            if ((viewId === 'profile' || viewId === 'orders') && !currentUser) {
                 document.getElementById('auth-view').classList.remove('hidden');
                 return;
             }
@@ -2405,6 +2580,7 @@
             window.scrollTo(0, 0);
 
             if (viewId === 'profile') loadUserProfileData();
+            if (viewId === 'orders' && typeof loadMyOrders === 'function') loadMyOrders();
         };
 
         // --- FIREBASE DATA FETCHING ---
@@ -2725,12 +2901,13 @@
         function applySiteBrand() {
             const name = (siteBrand.siteName || '').trim() || 'MODZ PRO';
             const logo = safeUrl(siteBrand.logoUrl);
-            try { localStorage.setItem('siteBrandCache', JSON.stringify({ siteName: siteBrand.siteName || '', logoUrl: siteBrand.logoUrl || '' })); } catch (e) {}
+            try { localStorage.setItem('siteBrandCache', JSON.stringify({ siteName: siteBrand.siteName || '', logoUrl: siteBrand.logoUrl || '', verifiedBadge: siteBrand.verifiedBadge !== false })); } catch (e) {}
 
             document.title = name + ' - Premium Store';
             renderProfileAvatar();
             const nameEl = document.getElementById('site-brand-name');
             if (nameEl) nameEl.textContent = name;
+            document.querySelectorAll('.vbadge').forEach(b => { b.style.display = siteBrand.verifiedBadge === false ? 'none' : 'flex'; });
             const iconEl = document.getElementById('site-brand-icon');
             if (iconEl && logo) {
                 const img = document.createElement('img');
@@ -3195,6 +3372,7 @@
                     userEmail: currentUser.email,
                     appId: currentAppForAction.id,
                     appTitle: currentAppForAction.title,
+                    category: currentAppForAction.category || '',
                     amount: amount,
                     originalAmount: pricing.originalPrice,
                     discountAmount: pricing.discountAmount,
@@ -3282,64 +3460,6 @@
         };
 
         // --- NEW NOTIFICATION SYSTEM LOGIC ---
-        window.openNotifications = async function() {
-            if (!currentUser) {
-                alert("Please login to view notifications.");
-                switchView('auth');
-                return;
-            }
-            document.getElementById('notification-modal').style.display = 'flex';
-
-            const list = document.getElementById('notification-list');
-            list.innerHTML = '<p style="text-align:center; color: var(--text-secondary); margin-top:20px;">Loading...</p>';
-
-            try {
-                const {
-                    collection,
-                    query,
-                    where,
-                    getDocs
-                } = window.firestoreDB;
-                const q = query(collection(window.firebaseDb, "transactions"), where("userId", "==", currentUser.uid));
-                const snap = await getDocs(q);
-
-                if (snap.empty) {
-                    list.innerHTML = '<p style="color: var(--text-secondary); text-align: center; margin-top:20px;">No new notifications.</p>';
-                    return;
-                }
-
-                let docsArr = [];
-                snap.forEach(doc => docsArr.push(doc.data()));
-
-                docsArr.sort((a, b) => {
-                    let timeA = a.timestamp ? a.timestamp.toMillis() : 0;
-                    let timeB = b.timestamp ? b.timestamp.toMillis() : 0;
-                    return timeB - timeA;
-                });
-
-                let html = '';
-                docsArr.forEach(d => {
-                    let color = d.status === 'approved' ? '#10b981' : (d.status === 'rejected' ? '#ef4444' : '#f59e0b');
-                    let icon = d.status === 'approved' ? 'fa-circle-check' : (d.status === 'rejected' ? 'fa-circle-xmark' : 'fa-clock');
-                    let msg = d.status === 'approved' ? 'has been approved. Ready to download!' : (d.status === 'rejected' ? 'was rejected.' : 'is pending verification.');
-                    let dateStr = d.timestamp ? new Date(d.timestamp.toMillis()).toLocaleString() : 'N/A';
-
-                    html += `
-                    <div style="padding: 15px 0; border-bottom: 1px solid var(--border-color); display: flex; gap: 12px; align-items: start;">
-                        <i class="fa-solid ${icon}" style="color: ${color}; font-size: 1.2rem; margin-top: 3px;"></i>
-                        <div>
-                            <p style="font-size: 0.95rem; margin-bottom: 4px; color: var(--text-primary);"><strong>${d.appTitle}</strong> purchase ${msg}</p>
-                            <span style="font-size: 0.75rem; color: var(--text-secondary);">${dateStr}</span>
-                        </div>
-                    </div>`;
-                });
-                list.innerHTML = html;
-            } catch (e) {
-                console.error(e);
-                list.innerHTML = '<p style="color: var(--text-secondary); text-align: center; margin-top:20px;">Error loading notifications.</p>';
-            }
-        };
-
         // --- PROFILE PICTURE: app logo by default, user can change any time ---
         let userPhotoUrl = '';
         function renderProfileAvatar() {
@@ -3425,62 +3545,6 @@
         };
 
         // --- RATING & REVIEWS SYSTEM LOGIC WITH EDIT/DELETE ---
-        window.loadAppReviews = async function(appId) {
-            const reviewsContainer = document.getElementById('app-reviews-section');
-            if (!reviewsContainer) return;
-            try {
-                const {
-                    collection,
-                    getDocs
-                } = window.firestoreDB;
-                const snap = await getDocs(collection(window.firebaseDb, "apps", appId, "reviews"));
-                if (snap.empty) {
-                    reviewsContainer.innerHTML = `<h3>User Reviews</h3><p style="color:var(--text-secondary);">No reviews yet. Be the first to review!</p>`;
-                    return;
-                }
-                let revArr = [];
-                snap.forEach(d => revArr.push({
-                    id: d.id,
-                    ...d.data()
-                }));
-                revArr.sort((a, b) => b.timestamp - a.timestamp);
-
-                let html = `<h3>User Reviews</h3>`;
-                revArr.forEach(rev => {
-                    let starsHtml = '';
-                    for (let i = 1; i <= 5; i++) {
-                        starsHtml += i <= rev.rating ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-regular fa-star" style="color:var(--text-secondary);"></i>';
-                    }
-
-                    let myActions = '';
-                    if (currentUser && rev.id === currentUser.uid) {
-                        myActions = `
-                        <div class="review-actions">
-                            <button class="review-action-btn" data-t="${esc(rev.text || '')}" onclick="editMyReview('${appId}', ${rev.rating}, this.dataset.t)"><i class="fa-solid fa-pen"></i> Edit</button>
-                            <button class="review-action-btn delete" onclick="deleteMyReview('${appId}', ${rev.rating})"><i class="fa-solid fa-trash"></i> Delete</button>
-                        </div>`;
-                    }
-
-                    html += `
-                    <div class="review-box">
-                        <div class="review-header">
-                            ${rev.userPhoto ? `<img src="${esc(rev.userPhoto)}" class="review-avatar">` : `<div class="review-avatar"><i class="fa-solid fa-user"></i></div>`}
-                            <div>
-                                <div class="review-name">${esc(rev.userName || 'User')}</div>
-                                <div class="review-date">${new Date(rev.timestamp).toLocaleDateString()}</div>
-                            </div>
-                            <div class="review-rating" style="margin-left:auto;">${starsHtml}</div>
-                        </div>
-                        ${rev.text ? `<div class="review-text">${esc(rev.text)}</div>` : ''}
-                        ${myActions}
-                    </div>`;
-                });
-                reviewsContainer.innerHTML = html;
-            } catch (e) {
-                console.error(e);
-            }
-        };
-
         window.openRatingModal = function(appId) {
             if (!currentUser) {
                 alert("Please login to write a review.");
@@ -4419,7 +4483,7 @@
     <button id="av-top" aria-label="Top"><i class="fa-solid fa-arrow-up"></i></button>
     <nav id="av-nav">
         <button data-n="home" class="on"><i class="fa-solid fa-house"></i>Home</button>
-        <button data-n="search"><i class="fa-solid fa-magnifying-glass"></i>Search</button>
+        <button data-n="orders"><i class="fa-solid fa-bag-shopping"></i>My Order</button>
         <button data-n="fav"><i class="fa-solid fa-heart"></i>Favorites</button>
         <button data-n="profile"><i class="fa-solid fa-user"></i>Profile</button>
     </nav>
@@ -4481,19 +4545,7 @@
 
             /* ---- Hero ---- */
             const home = $('#home-view');
-            const hero = document.createElement('div');
-            hero.className = 'hero';
-            hero.innerHTML = '<small id="hg"></small><h1 id="hn"></h1><p>Premium apps, games, panels & source code — এক জায়গায়।</p><div class="hero-chips"><span id="hs"></span><span id="hc"></span></div>';
-            home.insertBefore(hero, home.firstChild);
-
-            function updateHero() {
-                const h = new Date().getHours();
-                $('#hg').textContent = h < 5 ? '🌙 শুভ রাত্রি' : h < 12 ? '☀️ শুভ সকাল' : h < 17 ? '🌤️ শুভ দুপুর' : h < 20 ? '🌇 শুভ সন্ধ্যা' : '🌙 শুভ রাত্রি';
-                const nm = $('#profile-display-name').textContent;
-                $('#hn').textContent = (typeof currentUser !== 'undefined' && currentUser && nm && nm !== 'My Account') ? nm : 'Welcome to ' + (siteBrand.siteName || 'MODZ PRO');
-                $('#hs').textContent = '🔥 ' + st.n + ' day streak';
-                $('#hc').textContent = '📦 ' + (typeof appsData !== 'undefined' ? appsData.length : 0) + ' items';
-            }
+            function updateHero() {}
 
             /* ---- Recent searches ---- */
             const chips = document.createElement('div');
@@ -4604,7 +4656,7 @@
             const nav = $('#av-nav');
 
             function setNav(v) {
-                nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n === (v === 'app-details' ? 'home' : v)))
+                nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n === (v === 'app-details' || v === 'reviews' ? 'home' : v)))
             }
             const _sv = window.switchView;
             window.switchView = function(v) {
@@ -4621,13 +4673,8 @@
                         top: 0,
                         behavior: 'smooth'
                     })
-                } else if (n === 'search') {
-                    switchView('home');
-                    scrollTo({
-                        top: 0,
-                        behavior: 'smooth'
-                    });
-                    setTimeout(() => si.focus(), 300)
+                } else if (n === 'orders') {
+                    switchView('orders');
                 } else if (n === 'fav') {
                     switchView('profile');
                     setTimeout(() => {
@@ -5401,24 +5448,20 @@
 
         .rv-write:hover {
             transform: translateY(-2px)
-        }
-
-        /* ---------- Review cards ---------- */
-        #app-reviews-section .review-box {
+        }#app-reviews-section .review-box,
+        #all-reviews-list .review-box {
             position: relative;
             padding: 20px;
             border-radius: 22px;
             box-shadow: var(--shadow-sm);
             transition: var(--transition)
-        }
-
-        #app-reviews-section .review-box:hover {
+        }#app-reviews-section .review-box:hover,
+        #all-reviews-list .review-box:hover {
             transform: translateY(-3px);
             box-shadow: var(--shadow-md);
             border-color: var(--primary-color)
-        }
-
-        #app-reviews-section .review-box::before {
+        }#app-reviews-section .review-box::before,
+        #all-reviews-list .review-box::before {
             content: "\201C";
             position: absolute;
             right: 18px;
@@ -5429,33 +5472,28 @@
             color: var(--primary-color);
             opacity: .07;
             pointer-events: none
-        }
-
-        #app-reviews-section .review-avatar {
+        }#app-reviews-section .review-avatar,
+        #all-reviews-list .review-avatar {
             width: 46px;
             height: 46px;
             border: 2px solid var(--surface-color);
             box-shadow: 0 0 0 2px #7c3aed
-        }
-
-        #app-reviews-section .review-header {
+        }#app-reviews-section .review-header,
+        #all-reviews-list .review-header {
             gap: 12px;
             margin-bottom: 12px
-        }
-
-        #app-reviews-section .review-name {
+        }#app-reviews-section .review-name,
+        #all-reviews-list .review-name {
             font-size: 1rem
-        }
-
-        #app-reviews-section .review-rating {
+        }#app-reviews-section .review-rating,
+        #all-reviews-list .review-rating {
             display: flex;
             gap: 2px;
             padding: 5px 9px;
             border-radius: 99px;
             background: rgba(245, 158, 11, .12)
-        }
-
-        #app-reviews-section .review-text {
+        }#app-reviews-section .review-text,
+        #all-reviews-list .review-text {
             font-size: .93rem;
             line-height: 1.7;
             color: var(--text-primary);
@@ -5463,9 +5501,8 @@
             padding-left: 12px;
             border-left: 3px solid var(--border-color);
             word-break: break-word
-        }
-
-        #app-reviews-section .review-action-btn {
+        }#app-reviews-section .review-action-btn,
+        #all-reviews-list .review-action-btn {
             border-radius: 99px;
             background: var(--bg-color)
         }
@@ -5567,18 +5604,17 @@
         .pay-via { display: flex; gap: 8px; margin-bottom: 12px; }
         .pay-via button { flex: 1; padding: 10px 6px; border-radius: 12px; border: 1.5px solid var(--border-color); background: transparent; color: inherit; font-weight: 700; font-size: .82rem; cursor: pointer; }
         .pay-via button.on { background: var(--primary-color); color: #fff; border-color: transparent; }
-        .pn-empty { grid-column: 1 / -1; text-align: center; padding: 50px 10px; color: var(--text-secondary); }
-
-        /* ---------- Review layout fix ---------- */
-        #app-reviews-section .review-box { overflow: hidden; min-width: 0; margin-bottom: 14px; }
-        #app-reviews-section .review-header { flex-wrap: wrap; align-items: center; min-width: 0; }
-        #app-reviews-section .review-header > div:not(.review-avatar):not(.review-rating) { flex: 1 1 120px; min-width: 0; }
-        #app-reviews-section .review-name,
-        #app-reviews-section .review-date { overflow-wrap: anywhere; }
-        #app-reviews-section .review-rating { margin-left: 0 !important; flex: 0 0 auto; }
-        #app-reviews-section .review-text { overflow-wrap: anywhere; word-break: break-word; white-space: pre-line; max-width: 100%; }
-        #app-reviews-section .review-actions { flex-wrap: wrap; gap: 8px; }
-        #app-reviews-section .review-action-btn { white-space: nowrap; }
+        .pn-empty { grid-column: 1 / -1; text-align: center; padding: 50px 10px; color: var(--text-secondary); }#app-reviews-section .review-box,
+        #all-reviews-list .review-box { overflow: hidden; min-width: 0; margin-bottom: 14px; }#app-reviews-section .review-header,
+        #all-reviews-list .review-header { flex-wrap: wrap; align-items: center; min-width: 0; }#app-reviews-section .review-header > div:not(.review-avatar):not(.review-rating),
+        #all-reviews-list .review-header > div:not(.review-avatar):not(.review-rating) { flex: 1 1 120px; min-width: 0; }#app-reviews-section .review-name,
+        #app-reviews-section .review-date,
+        #all-reviews-list .review-name,
+        #all-reviews-list .review-date { overflow-wrap: anywhere; }#app-reviews-section .review-rating,
+        #all-reviews-list .review-rating { margin-left: 0 !important; flex: 0 0 auto; }#app-reviews-section .review-text,
+        #all-reviews-list .review-text { overflow-wrap: anywhere; word-break: break-word; white-space: pre-line; max-width: 100%; }#app-reviews-section .review-actions,
+        #all-reviews-list .review-actions { flex-wrap: wrap; gap: 8px; }#app-reviews-section .review-action-btn,
+        #all-reviews-list .review-action-btn { white-space: nowrap; }
 
         /* ---------- Similar apps ---------- */
         #details-container .compact-app-card {
@@ -5805,6 +5841,18 @@
                             n++
                         }
                     });
+                    if (rs.dataset.rvCounts) {
+                        try {
+                            const c = JSON.parse(rs.dataset.rvCounts);
+                            sum = 0;
+                            n = 0;
+                            for (let k = 0; k < 5; k++) {
+                                cnt[k] = Number(c[k]) || 0;
+                                sum += cnt[k] * (k + 1);
+                                n += cnt[k];
+                            }
+                        } catch (e) {}
+                    }
                     const box = document.createElement('div');
                     box.className = 'rv-sum';
                     const writeBtn = '<button class="rv-write" type="button"><i class="fa-solid fa-pen-to-square"></i> রিভিউ লিখুন</button>';
@@ -6090,6 +6138,7 @@
                 const { doc, setDoc, serverTimestamp } = window.firestoreDB;
                 await setDoc(doc(window.firebaseDb, 'transactions', 'TRX' + Date.now()), {
                     userId: currentUser.uid, userEmail: currentUser.email, appId: app.id, appTitle: app.title,
+                    category: app.category || '',
                     amount: pricing.finalPrice, originalAmount: pricing.originalPrice, discountAmount: pricing.discountAmount, discountApplied: pricing.discountApplied,
                     appVersion: getAppVersion(app), method: 'wallet', senderNumber: '-', trxId: 'WALLET-' + Date.now().toString(36).toUpperCase(),
                     status: 'approved', timestamp: serverTimestamp()
@@ -6243,6 +6292,554 @@
             ['openRatingModal', 'editMyReview'].forEach(name => {
                 const fn = window[name];
                 window[name] = function () { pendingApp = null; return fn.apply(this, arguments); };
+            });
+        })();
+    </script>
+    <script>
+        /* =====================================================================
+           ADDED: banners, popup, sliding notice, My Order (+ panel keys),
+           ratings (3 + "see all" page + admin reply), notification box
+           ===================================================================== */
+        (function() {
+            const $ = s => document.querySelector(s);
+            const LS = localStorage;
+            const jget = (k, d) => { try { return JSON.parse(LS.getItem(k)) ?? d; } catch (e) { return d; } };
+            const jset = (k, v) => { try { LS.setItem(k, JSON.stringify(v)); } catch (e) {} };
+            const fs = () => window.firestoreDB;
+            const fdb = () => window.firebaseDb;
+            const brandName = () => ((siteBrand && siteBrand.siteName) || '').trim() || 'MODZ PRO';
+
+            // open a link the admin set (Telegram, WhatsApp, video, website, mail, phone)
+            function go(u) {
+                if (!u) return;
+                if (/^(mailto:|tel:|tg:)/i.test(u)) location.href = u;
+                else window.open(u, '_blank', 'noopener');
+            }
+
+            async function copyText(t) {
+                try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+                    const ta = document.createElement('textarea');
+                    ta.value = t;
+                    ta.style.cssText = 'position:fixed;opacity:0;left:-999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    let ok = false;
+                    try { ok = document.execCommand('copy'); } catch (_) {}
+                    ta.remove();
+                    return ok;
+                }
+            }
+
+            /* ================= HOME BANNERS ================= */
+            let bannerTimer = null,
+                bannerKey = '';
+
+            function renderBanners(cfg) {
+                const wrap = $('#home-banners');
+                if (!wrap) return;
+                const items = (cfg.items || []).filter(b => b && b.active !== false && /^https?:\/\//i.test(String(b.imageUrl || '')));
+                const secs = Math.min(15, Math.max(2, Number(cfg.seconds) || 5));
+                const key = JSON.stringify([items, secs]);
+                if (key === bannerKey) return;
+                bannerKey = key;
+                clearInterval(bannerTimer);
+                if (!items.length) {
+                    wrap.hidden = true;
+                    wrap.innerHTML = '';
+                    return;
+                }
+                wrap.hidden = false;
+                wrap.innerHTML = '';
+                const track = document.createElement('div');
+                track.className = 'hb-track';
+                items.forEach(b => {
+                    const s = document.createElement('div');
+                    s.className = 'hb-slide';
+                    const img = document.createElement('img');
+                    img.src = b.imageUrl;
+                    img.alt = '';
+                    img.draggable = false;
+                    s.appendChild(img);
+                    const link = safeLink(b.linkUrl);
+                    if (link) {
+                        s.classList.add('link');
+                        s.setAttribute('role', 'link');
+                        s.addEventListener('click', () => go(link));
+                    }
+                    track.appendChild(s);
+                });
+                wrap.appendChild(track);
+                if (items.length < 2) return;
+
+                const dotsBox = document.createElement('div');
+                dotsBox.className = 'hb-dots';
+                const dots = items.map((_, i) => {
+                    const d = document.createElement('i');
+                    if (i === 0) d.className = 'on';
+                    dotsBox.appendChild(d);
+                    return d;
+                });
+                wrap.appendChild(dotsBox);
+
+                let idx = 0;
+                const slideTo = i => {
+                    idx = (i + items.length) % items.length;
+                    track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+                };
+                const start = () => {
+                    clearInterval(bannerTimer);
+                    bannerTimer = setInterval(() => {
+                        const home = $('#home-view');
+                        if (document.hidden || !home || home.classList.contains('hidden')) return;
+                        slideTo(idx + 1);
+                    }, secs * 1000);
+                };
+                track.addEventListener('scroll', () => {
+                    const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
+                    idx = i;
+                    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+                }, { passive: true });
+                ['pointerdown', 'touchstart', 'wheel'].forEach(ev => track.addEventListener(ev, () => clearInterval(bannerTimer), { passive: true }));
+                ['pointerup', 'touchend', 'mouseleave'].forEach(ev => track.addEventListener(ev, start, { passive: true }));
+                start();
+            }
+
+            /* ================= SLIDING NOTICE ================= */
+            function layoutNotice() {
+                const bar = $('#home-notice');
+                if (!bar || bar.hidden) return;
+                const view = $('#hn-view'),
+                    t = $('#hn-text');
+                const vw = view.clientWidth,
+                    tw = t.offsetWidth;
+                if (!vw) return;
+                const pps = { slow: 45, normal: 70, fast: 110 } [bar.dataset.speed] || 70;
+                bar.style.setProperty('--hn-from', vw + 'px');
+                bar.style.setProperty('--hn-to', (-tw) + 'px');
+                bar.style.setProperty('--hn-dur', ((vw + tw) / pps).toFixed(2) + 's');
+            }
+
+            function renderNotice(cfg) {
+                const bar = $('#home-notice');
+                if (!bar) return;
+                const text = String(cfg.text || '').trim();
+                if (cfg.enabled !== true || !text || sessionStorage.getItem('av_notice_closed') === text) {
+                    bar.hidden = true;
+                    return;
+                }
+                bar.style.setProperty('--hn-color', /^#[0-9a-f]{6}$/i.test(cfg.color || '') ? cfg.color : '#e11d48');
+                $('#hn-label').textContent = String(cfg.label || 'NOTICE').slice(0, 14);
+                $('#hn-text').textContent = text;
+                bar.dataset.sig = text;
+                bar.dataset.speed = cfg.speed || 'normal';
+                bar.hidden = false;
+                layoutNotice();
+                requestAnimationFrame(layoutNotice);
+            }
+
+            /* ================= POPUP ================= */
+            let popupShown = false;
+            window.closePopup = function() { $('#av-popup').classList.remove('show'); };
+
+            function maybePopup(cfg) {
+                if (popupShown || !cfg || cfg.enabled !== true) return;
+                if (!cfg.imageUrl && !cfg.title) return;
+                const ver = String(cfg.version || 0),
+                    freq = cfg.frequency || 'always';
+                const seen = jget('av_popup_seen', {});
+                if (freq === 'once' && seen.ver === ver) return;
+                if (freq === 'daily' && seen.ver === ver && seen.day === new Date().toDateString()) return;
+                popupShown = true;
+                jset('av_popup_seen', { ver, day: new Date().toDateString() });
+
+                const ov = $('#av-popup'),
+                    card = ov.querySelector('.pp-card');
+                card.innerHTML = '';
+                if (/^https?:\/\//i.test(cfg.imageUrl || '')) {
+                    const img = new Image();
+                    img.alt = '';
+                    img.src = cfg.imageUrl;
+                    img.onerror = () => img.remove();
+                    card.appendChild(img);
+                }
+                const body = document.createElement('div');
+                body.className = 'pp-body';
+                if (cfg.title) {
+                    const t = document.createElement('div');
+                    t.className = 'pp-title';
+                    t.textContent = cfg.title;
+                    body.appendChild(t);
+                }
+                const link = safeLink(cfg.buttonLink);
+                if (link) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'pp-join';
+                    b.textContent = cfg.buttonText || 'Join Now';
+                    b.onclick = () => { go(link); window.closePopup(); };
+                    body.appendChild(b);
+                }
+                if (body.children.length) card.appendChild(body);
+                setTimeout(() => ov.classList.add('show'), 700);
+            }
+
+            /* ================= RATINGS ================= */
+            const rvCache = {};
+            let rvScroll = 0,
+                rvAppId = '';
+
+            async function fetchReviews(appId) {
+                const { collection, getDocs } = fs();
+                const snap = await getDocs(collection(fdb(), 'apps', appId, 'reviews'));
+                const arr = [];
+                snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
+                // reviews the admin hid are not shown to other users
+                return arr
+                    .filter(r => r.hidden !== true || (currentUser && r.id === currentUser.uid))
+                    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+            }
+
+            function reviewBoxHTML(rev, appId) {
+                let starsHtml = '';
+                for (let i = 1; i <= 5; i++) {
+                    starsHtml += i <= rev.rating ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-regular fa-star" style="color:var(--text-secondary);"></i>';
+                }
+                let myActions = '';
+                if (currentUser && rev.id === currentUser.uid) {
+                    myActions = `
+                        <div class="review-actions">
+                            <button class="review-action-btn" data-t="${esc(rev.text || '')}" onclick="editMyReview('${esc(appId)}', ${Number(rev.rating) || 0}, this.dataset.t)"><i class="fa-solid fa-pen"></i> Edit</button>
+                            <button class="review-action-btn delete" onclick="deleteMyReview('${esc(appId)}', ${Number(rev.rating) || 0})"><i class="fa-solid fa-trash"></i> Delete</button>
+                        </div>`;
+                }
+                const reply = rev.publisherReply ? `
+                        <div class="review-reply">
+                            <div class="rr-head"><i class="fa-solid fa-circle-check"></i> Reply from ${esc(brandName())}</div>
+                            <div class="rr-text">${esc(rev.publisherReply)}</div>
+                        </div>` : '';
+                return `
+                    <div class="review-box">
+                        <div class="review-header">
+                            ${rev.userPhoto ? `<img src="${esc(rev.userPhoto)}" class="review-avatar">` : `<div class="review-avatar"><i class="fa-solid fa-user"></i></div>`}
+                            <div>
+                                <div class="review-name">${esc(rev.userName || 'User')}</div>
+                                <div class="review-date">${new Date(Number(rev.timestamp) || Date.now()).toLocaleDateString()}</div>
+                            </div>
+                            <div class="review-rating" style="margin-left:auto;">${starsHtml}</div>
+                        </div>
+                        ${rev.text ? `<div class="review-text">${esc(rev.text)}</div>` : ''}
+                        ${reply}
+                        ${myActions}
+                    </div>`;
+            }
+
+            // details page: only the first 3 ratings + a "see all" button
+            window.loadAppReviews = async function(appId) {
+                const c = document.getElementById('app-reviews-section');
+                if (!c) return;
+                try {
+                    const arr = await fetchReviews(appId);
+                    rvCache[appId] = arr;
+                    const counts = [0, 0, 0, 0, 0];
+                    arr.forEach(r => { const s = Math.round(Number(r.rating)); if (s >= 1 && s <= 5) counts[s - 1]++; });
+                    c.dataset.rvCounts = JSON.stringify(counts);
+                    if (!arr.length) {
+                        c.innerHTML = `<h3>User Reviews</h3><p style="color:var(--text-secondary);">No reviews yet. Be the first to review!</p>`;
+                    } else {
+                        let html = `<h3>User Reviews</h3>` + arr.slice(0, 3).map(r => reviewBoxHTML(r, appId)).join('');
+                        if (arr.length > 3) html += `<button type="button" class="rv-more" onclick="openAllReviews('${esc(appId)}')">See all ${arr.length} ratings <i class="fa-solid fa-chevron-right"></i></button>`;
+                        c.innerHTML = html;
+                    }
+                    if (rvAppId === appId && !$('#reviews-view').classList.contains('hidden')) renderAllReviews(appId);
+                } catch (e) {
+                    console.error(e);
+                }
+            };
+
+            function renderAllReviews(appId) {
+                const arr = rvCache[appId] || [];
+                const app = (typeof appsData !== 'undefined' ? appsData : []).find(a => a.id === appId) || {};
+                let sum = 0,
+                    n = 0;
+                arr.forEach(r => { const s = Number(r.rating); if (s >= 1 && s <= 5) { sum += s;
+                        n++; } });
+                const avg = n ? (sum / n).toFixed(1) : '0.0';
+                $('#rvp-head').innerHTML = `
+                    ${app.iconUrl ? `<img src="${esc(app.iconUrl)}" alt="">` : `<div class="rvp-ic"><i class="fa-solid fa-star"></i></div>`}
+                    <div><h2>${esc(app.title || 'Ratings')}</h2><p><i class="fa-solid fa-star"></i> ${avg} • ${n} ${n === 1 ? 'rating' : 'ratings'}</p></div>`;
+                $('#all-reviews-list').innerHTML = arr.length ?
+                    arr.map(r => reviewBoxHTML(r, appId)).join('') :
+                    '<p style="color:var(--text-secondary);text-align:center;margin-top:30px;">No ratings yet.</p>';
+            }
+
+            window.openAllReviews = async function(appId) {
+                rvScroll = window.scrollY;
+                rvAppId = appId;
+                if (!rvCache[appId]) {
+                    try { rvCache[appId] = await fetchReviews(appId); } catch (e) { rvCache[appId] = []; }
+                }
+                renderAllReviews(appId);
+                switchView('reviews');
+                try { history.pushState({ avRv: 1 }, ''); } catch (e) {}
+            };
+
+            function leaveReviews() {
+                switchView('app-details');
+                requestAnimationFrame(() => window.scrollTo(0, rvScroll));
+            }
+            window.closeAllReviews = function() {
+                if (history.state && history.state.avRv) history.back();
+                else leaveReviews();
+            };
+            window.addEventListener('popstate', () => {
+                const v = $('#reviews-view');
+                if (v && !v.classList.contains('hidden')) leaveReviews();
+            });
+
+            /* ================= MY ORDER (app orders + panel keys) ================= */
+            let myOrders = [],
+                ordersUnsub = null,
+                ordersUid = '';
+
+            const isPanelOrder = o => {
+                const app = (typeof appsData !== 'undefined' ? appsData : []).find(a => a.id === o.appId) || {};
+                return (o.category || app.category) === 'panel';
+            };
+
+            function stopOrders() {
+                if (ordersUnsub) { try { ordersUnsub(); } catch (e) {} }
+                ordersUnsub = null;
+                ordersUid = '';
+                myOrders = [];
+            }
+
+            window.loadMyOrders = function() {
+                if (!currentUser) return;
+                if (ordersUid === currentUser.uid) { renderOrders(); return; }
+                stopOrders();
+                ordersUid = currentUser.uid;
+                const { collection, query, where, onSnapshot } = fs();
+                ordersUnsub = onSnapshot(query(collection(fdb(), 'transactions'), where('userId', '==', currentUser.uid)), snap => {
+                    myOrders = [];
+                    snap.forEach(d => myOrders.push({ id: d.id, ...d.data() }));
+                    const t = o => getTimestampMillis(o.timestamp) || Date.now();
+                    myOrders.sort((a, b) => t(b) - t(a));
+                    renderOrders();
+                }, err => {
+                    console.error(err);
+                    ordersUid = '';
+                    $('#mo-apps').innerHTML = '<div class="mo-empty"><i class="fa-solid fa-circle-exclamation"></i>Could not load your orders. Please try again.</div>';
+                });
+            };
+
+            const emptyBox = (icon, text) => `<div class="mo-empty"><i class="fa-solid ${icon}"></i>${text}</div>`;
+
+            function orderHead(o) {
+                const app = (typeof appsData !== 'undefined' ? appsData : []).find(a => a.id === o.appId) || {};
+                const icon = app.iconUrl || '';
+                const ms = getTimestampMillis(o.timestamp);
+                const date = ms ? new Date(ms).toLocaleDateString() : 'Just now';
+                const st = ['pending', 'approved', 'rejected'].includes(o.status) ? o.status : 'pending';
+                return `<div class="mo-top">
+                        ${icon ? `<img class="mo-ic" src="${esc(icon)}" alt="">` : `<div class="mo-ic"><i class="fa-solid fa-cube"></i></div>`}
+                        <div class="mo-info"><h4>${esc(o.appTitle || app.title || 'Order')}</h4>
+                        <p>${esc(date)} • ৳${esc(o.amount || 0)}${o.method ? ' • ' + esc(String(o.method).toUpperCase()) : ''}</p></div>
+                        <span class="mo-pill ${st}">${st}</span></div>`;
+            }
+
+            const rejectedNote = o => `<div class="mo-note bad"><i class="fa-solid fa-circle-xmark"></i><span>This order was rejected.${o.rejectReason ? ' Reason: ' + esc(o.rejectReason) : ''}</span></div>`;
+
+            function appOrderCard(o) {
+                const app = (typeof appsData !== 'undefined' ? appsData : []).find(a => a.id === o.appId);
+                let tail = '';
+                if (o.status === 'approved') {
+                    tail = app && app.fileUrl && app.fileUrl !== '#' ?
+                        `<button class="mo-dl" type="button" data-dl="${esc(o.appId)}"><i class="fa-solid fa-download"></i> Download</button>` :
+                        `<button class="mo-dl" type="button" disabled><i class="fa-solid fa-ban"></i> Download not available</button>`;
+                } else if (o.status === 'rejected') {
+                    tail = rejectedNote(o);
+                } else {
+                    tail = `<div class="mo-note"><i class="fa-solid fa-clock"></i><span>Payment is being verified. Download unlocks as soon as the admin approves it.</span></div>`;
+                }
+                return `<div class="mo-card">${orderHead(o)}${tail}</div>`;
+            }
+
+            function keyOrderCard(o) {
+                let tail = '';
+                if (o.status === 'approved') {
+                    const key = String(o.licenseKey || '').trim();
+                    tail = key ?
+                        `<div class="mo-key"><small>YOUR KEY</small><code>${esc(key)}</code><button class="mo-copy" type="button" data-copy="${esc(o.id)}"><i class="fa-regular fa-copy"></i> Copy key</button></div>` :
+                        `<div class="mo-note"><i class="fa-solid fa-hourglass-half"></i><span>Payment approved. Your key is being prepared and will show here very soon.</span></div>`;
+                } else if (o.status === 'rejected') {
+                    tail = rejectedNote(o);
+                } else {
+                    tail = `<div class="mo-note"><i class="fa-solid fa-clock"></i><span>Payment is being verified. Your key will appear here after approval.</span></div>`;
+                }
+                return `<div class="mo-card">${orderHead(o)}${tail}</div>`;
+            }
+
+            function renderOrders() {
+                const a = $('#mo-apps'),
+                    k = $('#mo-keys');
+                if (!a || !k) return;
+                const apps = myOrders.filter(o => !isPanelOrder(o)),
+                    keys = myOrders.filter(isPanelOrder);
+                $('#mo-c-apps').textContent = apps.length;
+                $('#mo-c-keys').textContent = keys.length;
+                a.innerHTML = apps.length ? apps.map(appOrderCard).join('') : emptyBox('fa-bag-shopping', 'No app orders yet.<br>Apps you buy will show here.');
+                k.innerHTML = keys.length ? keys.map(keyOrderCard).join('') : emptyBox('fa-key', 'No panel keys yet.<br>Keys of panels you buy will show here.');
+            }
+
+            window.moTab = function(t) {
+                document.querySelectorAll('.mo-tab').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+                $('#mo-apps').style.display = t === 'apps' ? '' : 'none';
+                $('#mo-keys').style.display = t === 'keys' ? '' : 'none';
+            };
+
+            /* ================= NOTIFICATIONS (orders + admin announcements) ================= */
+            let annUnsub = null;
+            const annSeen = () => Number(LS.getItem('av_notif_seen') || 0);
+
+            function annVisible(x) {
+                if (!x || x.active === false) return false;
+                const exp = x.expiresAt ? Date.parse(x.expiresAt) : 0;
+                return !(exp && exp < Date.now());
+            }
+
+            function startAnnouncements() {
+                if (annUnsub) return;
+                try {
+                    const { collection, onSnapshot } = fs();
+                    annUnsub = onSnapshot(collection(fdb(), 'announcements'), snap => {
+                        let fresh = 0;
+                        snap.forEach(d => {
+                            const x = d.data();
+                            if (annVisible(x) && getTimestampMillis(x.publishedAt) > annSeen()) fresh++;
+                        });
+                        const w = $('#bell-wrap');
+                        if (w) w.classList.toggle('has-new', fresh > 0);
+                    }, e => console.warn('Announcements not available:', e.code));
+                } catch (e) {}
+            }
+
+            function stopAnnouncements() {
+                if (annUnsub) { try { annUnsub(); } catch (e) {} }
+                annUnsub = null;
+                const w = $('#bell-wrap');
+                if (w) w.classList.remove('has-new');
+            }
+
+            window.openNotifications = async function() {
+                if (!currentUser) {
+                    alert("Please login to view notifications.");
+                    switchView('auth');
+                    return;
+                }
+                document.getElementById('notification-modal').style.display = 'flex';
+                const list = document.getElementById('notification-list');
+                list.innerHTML = '<p style="text-align:center; color: var(--text-secondary); margin-top:20px;">Loading...</p>';
+                const items = [];
+                try {
+                    const { collection, query, where, getDocs } = fs();
+                    try {
+                        const as = await getDocs(collection(fdb(), 'announcements'));
+                        as.forEach(d => {
+                            const x = d.data();
+                            if (annVisible(x)) items.push({ kind: 'ann', title: x.title, body: x.body, ts: getTimestampMillis(x.publishedAt) });
+                        });
+                    } catch (e) { console.warn('Announcements not available:', e.code); }
+                    try {
+                        const ts = await getDocs(query(collection(fdb(), 'transactions'), where('userId', '==', currentUser.uid)));
+                        ts.forEach(d => items.push({ kind: 'trx', ts: getTimestampMillis(d.data().timestamp), ...d.data() }));
+                    } catch (e) { console.warn('Orders not available:', e.code); }
+                } catch (e) { console.error(e); }
+
+                LS.setItem('av_notif_seen', String(Date.now()));
+                const w = $('#bell-wrap');
+                if (w) w.classList.remove('has-new');
+
+                if (!items.length) {
+                    list.innerHTML = '<p style="color: var(--text-secondary); text-align: center; margin-top:20px;">No new notifications.</p>';
+                    return;
+                }
+                items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+                const row = (icon, color, inner, ts) => `
+                    <div style="padding: 15px 0; border-bottom: 1px solid var(--border-color); display: flex; gap: 12px; align-items: start;">
+                        <i class="fa-solid ${icon}" style="color: ${color}; font-size: 1.2rem; margin-top: 3px;"></i>
+                        <div style="min-width:0;">
+                            ${inner}
+                            <span style="font-size: 0.75rem; color: var(--text-secondary);">${ts ? new Date(ts).toLocaleString() : ''}</span>
+                        </div>
+                    </div>`;
+                list.innerHTML = items.map(d => {
+                    if (d.kind === 'ann') {
+                        return row('fa-bullhorn', 'var(--primary-color)',
+                            `<p style="font-size: 0.95rem; margin-bottom: 4px; color: var(--text-primary);"><strong>${esc(d.title || 'Announcement')}</strong></p>
+                             <p style="font-size: 0.88rem; margin-bottom: 4px; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap:anywhere;">${esc(d.body || '')}</p>`, d.ts);
+                    }
+                    const color = d.status === 'approved' ? '#10b981' : (d.status === 'rejected' ? '#ef4444' : '#f59e0b');
+                    const icon = d.status === 'approved' ? 'fa-circle-check' : (d.status === 'rejected' ? 'fa-circle-xmark' : 'fa-clock');
+                    const panel = isPanelOrder(d);
+                    const msg = d.status === 'approved' ? (panel ? 'has been approved. Open My Order to see your key.' : 'has been approved. Ready to download!') :
+                        (d.status === 'rejected' ? 'was rejected.' : 'is pending verification.');
+                    return row(icon, color, `<p style="font-size: 0.95rem; margin-bottom: 4px; color: var(--text-primary);"><strong>${esc(d.appTitle)}</strong> purchase ${msg}</p>`, d.ts);
+                }).join('');
+            };
+
+            /* ================= START-UP ================= */
+            document.addEventListener('DOMContentLoaded', () => {
+                // instant paint from last visit
+                renderBanners(jget('av_banners', {}));
+
+                const { doc, onSnapshot } = fs();
+                onSnapshot(doc(fdb(), 'settings', 'banners'), s => {
+                    const d = s.exists() ? s.data() : {};
+                    jset('av_banners', { items: d.items || [], seconds: d.seconds || 5 });
+                    renderBanners(d);
+                }, e => console.warn('Banners not available:', e.code));
+                onSnapshot(doc(fdb(), 'settings', 'notice'), s => renderNotice(s.exists() ? s.data() : {}), e => console.warn('Notice not available:', e.code));
+                onSnapshot(doc(fdb(), 'settings', 'popup'), s => maybePopup(s.exists() ? s.data() : {}), e => console.warn('Popup not available:', e.code));
+
+                $('#hn-x').addEventListener('click', () => {
+                    const bar = $('#home-notice');
+                    bar.hidden = true;
+                    try { sessionStorage.setItem('av_notice_closed', bar.dataset.sig || ''); } catch (e) {}
+                });
+                if (window.ResizeObserver) new ResizeObserver(layoutNotice).observe($('#hn-view'));
+                window.addEventListener('resize', layoutNotice);
+
+                $('#av-popup').addEventListener('click', e => { if (e.target.id === 'av-popup') window.closePopup(); });
+
+                $('#orders-view').addEventListener('click', async e => {
+                    const tab = e.target.closest('.mo-tab');
+                    if (tab) return window.moTab(tab.dataset.t);
+                    const dl = e.target.closest('[data-dl]');
+                    if (dl) return downloadAppById(dl.dataset.dl);
+                    const cp = e.target.closest('[data-copy]');
+                    if (cp) {
+                        const o = myOrders.find(x => x.id === cp.dataset.copy);
+                        if (o && o.licenseKey) window.avToast((await copyText(String(o.licenseKey).trim())) ? 'Key copied!' : 'Could not copy. Press and hold the key to copy it.');
+                    }
+                });
+
+                // follow login / logout
+                window.authProviders.onAuthStateChanged(window.firebaseAuth, user => {
+                    if (user) startAnnouncements();
+                    else {
+                        stopAnnouncements();
+                        stopOrders();
+                        renderOrders();
+                    }
+                });
+
+                // re-draw lists when the apps list finishes loading (icons, panel detection)
+                let lastLen = -1;
+                setInterval(() => {
+                    if (typeof appsData === 'undefined' || appsData.length === lastLen) return;
+                    lastLen = appsData.length;
+                    if (ordersUid) renderOrders();
+                }, 1200);
             });
         })();
     </script>
