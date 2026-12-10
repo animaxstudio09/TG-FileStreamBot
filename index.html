@@ -2697,7 +2697,7 @@
 
                 const iconContainer = clone.querySelector('.app-icon');
                 if (app.iconUrl) {
-                    iconContainer.innerHTML = `<img src="${app.iconUrl}" alt="icon" style="width:100%; height:100%; border-radius:inherit; object-fit:cover;">`;
+                    iconContainer.innerHTML = `<img src="${esc(app.iconUrl)}" loading="lazy" decoding="async" alt="icon" style="width:100%; height:100%; border-radius:inherit; object-fit:cover;">`;
                     iconContainer.style.background = 'transparent';
                 }
 
@@ -3020,8 +3020,10 @@
         });
 
         function setupSearch() {
+            let _searchT;
             DOM.searchInput.addEventListener('input', () => {
-                applySorting();
+                clearTimeout(_searchT);
+                _searchT = setTimeout(applySorting, 200);
             });
         }
 
@@ -3031,34 +3033,34 @@
             const app = appsData.find(a => a.id === appId);
             if (!app) return;
 
-            const buildScreenshotHTML = (urls) => {
-                if (!urls || urls.length === 0) return `<div class="screenshot-img"><i class="fa-regular fa-image"></i></div><div class="screenshot-img"><i class="fa-regular fa-image"></i></div>`;
-                return urls.map(url => `<img src="${url}" class="screenshot-img" alt="Screenshot">`).join('');
-            };
+            // শুধু অ্যাডমিন প্যানেল থেকে দেওয়া বৈধ লিঙ্কগুলো নেওয়া হবে (ফাঁকা/ডিফল্ট কিছু নয়)
+            const cleanUrls = (arr) => Array.isArray(arr)
+                ? arr.filter(u => typeof u === 'string' && u.trim() !== '').map(u => u.trim())
+                : [];
+            const buildScreenshotHTML = (urls) =>
+                urls.map(url => `<img src="${esc(url)}" class="screenshot-img" loading="lazy" decoding="async" alt="Screenshot">`).join('');
+
+            const userShots = cleanUrls(app.screenshots);
+            const adminShots = cleanUrls(app.adminScreenshots);
 
             let finalScreenshotsHTML = '';
-            if (app.adminScreenshots && app.adminScreenshots.length > 0) {
-                finalScreenshotsHTML = `
-                    <div class="screenshots-section">
-                        <h3>User Panel Screenshots</h3>
-                        <div class="screenshots-container">${buildScreenshotHTML(app.screenshots)}</div>
-                    </div>
-                    <div class="screenshots-section">
-                        <h3>Admin Panel Screenshots</h3>
-                        <div class="screenshots-container">${buildScreenshotHTML(app.adminScreenshots)}</div>
-                    </div>
-                `;
-            } else {
-                finalScreenshotsHTML = `
-                    <div class="screenshots-section">
-                        <h3>Screenshots</h3>
-                        <div class="screenshots-container">${buildScreenshotHTML(app.screenshots)}</div>
-                    </div>
-                `;
+            const section = (title, urls) => `
+                <div class="screenshots-section">
+                    <h3>${title}</h3>
+                    <div class="screenshots-container">${buildScreenshotHTML(urls)}</div>
+                </div>`;
+
+            if (userShots.length && adminShots.length) {
+                finalScreenshotsHTML = section('User Panel Screenshots', userShots) + section('Admin Panel Screenshots', adminShots);
+            } else if (userShots.length) {
+                finalScreenshotsHTML = section('Screenshots', userShots);
+            } else if (adminShots.length) {
+                finalScreenshotsHTML = section('Admin Panel Screenshots', adminShots);
             }
+            // কোনো স্ক্রিনশট না থাকলে finalScreenshotsHTML ফাঁকা থাকবে — কোনো সেকশন বা কালো ঘর দেখাবে না
 
             const iconHTML = app.iconUrl ?
-                `<img src="${app.iconUrl}" class="details-icon-large" alt="${app.title}">` :
+                `<img src="${esc(app.iconUrl)}" class="details-icon-large" alt="${esc(app.title)}">` :
                 `<div class="details-icon-large"><i class="fa-solid fa-mobile-screen"></i></div>`;
 
             let actionBtnHTML = '';
@@ -3227,12 +3229,12 @@
                     ${iconHTML}
                     <div class="details-info">
                         <div class="details-kicker">
-                            <span>${app.category || 'APP'}</span>
+                            <span>${esc(app.category || 'APP')}</span>
                             ${getAppVersion(app) ? `<span>v${getAppVersion(app)}</span>` : ''}
                             ${detailsBadgeHTML}
                         </div>
-                        <h1 class="details-title">${app.title || 'App Name'}</h1>
-                        <p class="details-dev">${app.developer || (siteBrand.siteName || 'MODZ PRO') + ' Publisher'}</p>
+                        <h1 class="details-title">${esc(app.title || 'App Name')}</h1>
+                        <p class="details-dev">${esc(app.developer || (siteBrand.siteName || 'MODZ PRO') + ' Publisher')}</p>
                         
                         <div class="details-stats">
                             <div class="stat-item">
@@ -6843,6 +6845,25 @@
             });
         })();
     </script>
+<script>
+/* alert() এর বদলে সুন্দর toast (confirm() আগের মতোই থাকবে) */
+(function () {
+    const box = document.createElement('div');
+    box.id = 'mz-toast-box';
+    box.style.cssText = 'position:fixed;left:0;right:0;bottom:84px;z-index:2147483000;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 14px;';
+    function mount() { if (!box.isConnected) document.body.appendChild(box); }
+    window.alert = function (msg) {
+        mount();
+        const t = document.createElement('div');
+        t.textContent = String(msg == null ? '' : msg);
+        t.style.cssText = 'max-width:440px;background:rgba(20,20,28,.94);color:#fff;padding:12px 16px;border-radius:14px;font-size:.92rem;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:all .25s ease;pointer-events:auto;white-space:pre-line;text-align:center;';
+        box.appendChild(t);
+        requestAnimationFrame(() => { t.style.opacity = '1'; t.style.transform = 'none'; });
+        const ms = Math.min(7000, 2800 + t.textContent.length * 45);
+        setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(10px)'; setTimeout(() => t.remove(), 300); }, ms);
+    };
+})();
+</script>
 </body>
 
 </html>
