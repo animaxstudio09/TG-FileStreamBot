@@ -7270,8 +7270,7 @@ function buildSub() {
     if (!os) {
       const er = window.__osErr;
       console.error('[Notifications] not started. OneSignal init error:', er || '(SDK script not loaded)');
-      alert(er ? 'Notifications could not start on this site (' + er + '). The site owner needs to check the OneSignal Site URL and the OneSignalSDKWorker.js file.'
-               : 'Notifications could not start. Your browser or an ad-blocker may be blocking the notification service. Turn it off for this site and reload the page.');
+      alert('Notifications are not available right now. Please try again later.');
       return;
     }
     try {
