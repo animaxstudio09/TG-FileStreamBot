@@ -6864,6 +6864,520 @@
     };
 })();
 </script>
+
+<script>
+/* ===== PATCH ===== */
+(function () {
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const LS = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const onReady = fn => (document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn());
+const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+/* ============================== CSS ============================== */
+const CSS = `
+/* categories */
+.categories-nav{gap:10px;padding:4px 2px 12px;scroll-snap-type:x proximity}
+.categories-nav .cat-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:16px;font-weight:600;scroll-snap-align:start;transition:all .25s}
+.categories-nav .cat-btn i{font-size:.95rem;opacity:.8}
+.categories-nav .cat-btn:not(.active):hover{background:var(--surface-color);color:var(--primary-color);border-color:var(--primary-color)}
+.categories-nav .cat-btn.active{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 10px 22px -8px rgba(79,70,229,.6);transform:translateY(-1px)}
+.categories-nav .cat-btn.active i{opacity:1}
+/* premium glow */
+@keyframes pgFlow{to{background-position:0 0,300% 50%}}
+@keyframes pgPulse{0%,100%{box-shadow:0 0 14px rgba(245,158,11,.3),0 0 30px rgba(139,92,246,.18)}50%{box-shadow:0 0 24px rgba(245,158,11,.55),0 0 48px rgba(139,92,246,.35)}}
+.app-card.premium-glow{border:2px solid transparent;background:linear-gradient(var(--surface-color),var(--surface-color)) padding-box,linear-gradient(120deg,#f59e0b,#ec4899,#8b5cf6,#06b6d4,#f59e0b) border-box;background-size:100% 100%,300% 300%;animation:avIn .5s cubic-bezier(.2,.8,.2,1) both,pgFlow 6s linear infinite,pgPulse 3s ease-in-out infinite}
+.app-card.premium-glow .app-icon{box-shadow:0 8px 24px rgba(245,158,11,.45)}
+.pn-card.premium-glow{animation:pgPulse 3s ease-in-out infinite;border-color:transparent}
+.pn-card.premium-glow::before{opacity:1;background:linear-gradient(140deg,#f59e0b,#ec4899,#8b5cf6,#06b6d4)}
+/* sliding notice: cannot be closed */
+#hn-x{display:none!important}
+.hn-bar{padding-right:14px}
+/* profile: favorites live on the home bottom bar now */
+#profile-view .profile-stat:nth-child(3),#profile-view .profile-tab-btn[onclick*="favorites"]{display:none!important}
+#profile-view .profile-stat-grid{grid-template-columns:repeat(2,1fr)!important}
+/* favorites page */
+.fav-head{margin:4px 0 20px}.fav-head h2{font-size:1.5rem}.fav-head p{color:var(--text-secondary);font-size:.9rem;margin-top:4px}
+#favorites-view .app-card{position:relative}
+.fav-x{position:absolute;top:8px;right:8px;z-index:5;width:34px;height:34px;border:none;border-radius:50%;cursor:pointer;background:rgba(239,68,68,.14);color:#ef4444;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.fav-x:hover{background:#ef4444;color:#fff;transform:scale(1.1)}
+.fav-empty{grid-column:1/-1;text-align:center;padding:60px 18px;color:var(--text-secondary);border:2px dashed var(--border-color);border-radius:24px}
+.fav-empty i{font-size:2.6rem;color:#ef4444;opacity:.6;display:block;margin-bottom:12px}
+.header-actions .fa-heart:hover{color:#ef4444}
+/* subscribe banner */
+.sub-banner{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:16px;border-radius:20px;background:linear-gradient(135deg,rgba(37,99,235,.12),rgba(124,58,237,.14));border:1px solid color-mix(in srgb,var(--primary-color) 35%,transparent)}
+.sub-banner[hidden]{display:none}
+.sb-ic{flex:0 0 46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.25rem;background:linear-gradient(135deg,#2563eb,#7c3aed);animation:sbRing 2.6s ease-in-out infinite;transform-origin:50% 12%}
+@keyframes sbRing{0%,50%,100%{transform:rotate(0)}10%,30%{transform:rotate(-14deg)}20%,40%{transform:rotate(14deg)}}
+.sb-t{flex:1;min-width:0}.sb-t b{display:block;font-size:.98rem}.sb-t span{display:block;margin-top:2px;font-size:.82rem;color:var(--text-secondary);line-height:1.5}
+.sb-btn{flex:0 0 auto;border:none;cursor:pointer;padding:11px 20px;border-radius:14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2563eb,#7c3aed);box-shadow:0 10px 22px -8px rgba(79,70,229,.6)}
+@media(max-width:560px){.sub-banner{flex-wrap:wrap}.sb-btn{width:100%}}
+#push-prompt{display:none!important}
+/* avatar upload tile */
+.av-up{text-align:center;cursor:pointer}
+.av-up b{width:75px;height:75px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:var(--primary-color);border:2px dashed var(--primary-color);background:rgba(37,99,235,.08);transition:all .2s}
+.av-up:hover b{transform:scale(1.06);background:rgba(37,99,235,.16)}
+.av-up small{display:block;margin-top:5px;font-size:.68rem;color:var(--text-secondary);line-height:1.3}
+/* language */
+.lang-opts{display:grid;gap:10px;margin-top:18px}
+.lang-opts button{padding:14px;border-radius:14px;border:2px solid var(--border-color);background:var(--bg-color);color:var(--text-primary);font-weight:700;font-size:1rem;cursor:pointer;transition:all .2s}
+.lang-opts button.on{border-color:var(--primary-color);background:rgba(37,99,235,.12);color:var(--primary-color)}
+.av-lang-switch{display:flex;gap:6px;justify-content:center;margin:0 auto 18px;padding:4px;border-radius:14px;background:var(--bg-color);width:fit-content}
+.av-lang-switch button{border:none;background:transparent;padding:7px 16px;border-radius:10px;font-weight:700;font-size:.82rem;cursor:pointer;color:var(--text-secondary)}
+.av-lang-switch button.on{background:var(--primary-color);color:#fff}
+/* review reply translate */
+.rr-tr-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
+.rr-tr{border:none;background:none;color:var(--primary-color);font-weight:700;font-size:.78rem;cursor:pointer;padding:0;display:inline-flex;gap:6px;align-items:center}
+.rr-tr:hover{text-decoration:underline}
+`;
+const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+/* ========================= TRANSLATION ENGINE =========================
+   The page's source texts stay as they are; this layer shows them in
+   English (default) or Bengali, per user.  English-source text -> Bengali
+   dictionary (EN_BN), old Bengali-source text -> English (BN_EN).        */
+let lang = 'en';
+const EN_BN = [
+['Search All Games & Apps...','সব গেম ও অ্যাপ খুঁজুন...'],['Explore All','সব দেখুন'],['Apps','অ্যাপস'],['Games','গেমস'],['Panel','প্যানেল'],['Panels','প্যানেল'],['Premium','প্রিমিয়াম'],['Source Code','সোর্স কোড'],['Source Codes','সোর্স কোড'],['Premium Content','প্রিমিয়াম কনটেন্ট'],
+['Featured Content','ফিচার্ড কনটেন্ট'],['Latest Added','নতুন যোগ হয়েছে'],['Most Downloaded','সবচেয়ে বেশি ডাউনলোড'],['Top Rated','সর্বোচ্চ রেটিং'],['Price: Low to High','দাম: কম থেকে বেশি'],['Price: High to Low','দাম: বেশি থেকে কম'],
+['No apps available','কোনো অ্যাপ নেই'],['View','দেখুন'],['Buy','কিনুন'],['Code','কোড'],['Update','আপডেট'],['UPDATE','আপডেট'],['Free','ফ্রি'],['FREE','ফ্রি'],['Get it','নিন'],['Buy now','এখনই কিনুন'],
+['Home','হোম'],['My Order','আমার অর্ডার'],['Favorites','ফেভারিট'],['Profile','প্রোফাইল'],['Recent:','সাম্প্রতিক:'],['Recently Viewed','সম্প্রতি দেখা'],
+['Back to Store','স্টোরে ফিরুন'],['Back','পেছনে'],['Rating','রেটিং'],['Downloads','ডাউনলোড'],['Write a Review','রিভিউ লিখুন'],['One-time price','এককালীন মূল্য'],['Your update price','আপনার আপডেট মূল্য'],['Install App','অ্যাপ ইনস্টল'],['Update App','অ্যাপ আপডেট'],['Download Source','সোর্স ডাউনলোড'],['Update Source','সোর্স আপডেট'],['Download Latest','সর্বশেষ ডাউনলোড'],['Buy Premium','প্রিমিয়াম কিনুন'],['Buy Now','এখনই কিনুন'],['Update at 20% Off','২০% ছাড়ে আপডেট'],
+['Secure download • Your purchase and download history are saved to your account.','নিরাপদ ডাউনলোড • আপনার কেনাকাটা ও ডাউনলোডের ইতিহাস অ্যাকাউন্টে সংরক্ষিত থাকে।'],
+['About this item','এই আইটেম সম্পর্কে'],['User Reviews','ইউজার রিভিউ'],['Similar Apps','অনুরূপ অ্যাপ'],['Screenshots','স্ক্রিনশট'],['User Panel Screenshots','ইউজার প্যানেল স্ক্রিনশট'],['Admin Panel Screenshots','অ্যাডমিন প্যানেল স্ক্রিনশট'],['No description provided.','কোনো বিবরণ দেওয়া হয়নি।'],['Loading reviews...','রিভিউ লোড হচ্ছে...'],['No reviews yet. Be the first to review!','এখনো কোনো রিভিউ নেই। প্রথম রিভিউ আপনিই দিন!'],['Video Tutorial','ভিডিও টিউটোরিয়াল'],['Watch Video','ভিডিও দেখুন'],
+['Edit','এডিট'],['Delete','ডিলিট'],['Rate & Review','রেটিং ও রিভিউ'],['Tap a star to give your rating.','রেটিং দিতে একটি স্টারে ট্যাপ করুন।'],['Write your review here (optional)...','এখানে আপনার রিভিউ লিখুন (ঐচ্ছিক)...'],['Submit Review','রিভিউ জমা দিন'],['Update Review','রিভিউ আপডেট'],['Edit Review','রিভিউ এডিট'],['Submit & Download','জমা দিন ও ডাউনলোড'],
+['😞 Very bad','😞 খুবই খারাপ'],['😕 Bad','😕 খারাপ'],['😐 Okay','😐 ঠিকঠাক'],['😊 Good','😊 ভালো'],['🤩 Excellent!','🤩 দারুণ!'],
+['Translate','অনুবাদ'],['See original','মূল লেখা'],['Other language','অন্য ভাষা'],
+['My Account','আমার অ্যাকাউন্ট'],['Not logged in','লগইন করা নেই'],['Account ready','অ্যাকাউন্ট প্রস্তুত'],['Wallet Balance','ওয়ালেট ব্যালেন্স'],['Add Money','টাকা যোগ করুন'],['Wallet history','ওয়ালেট হিস্ট্রি'],['Purchases','কেনাকাটা'],['Theme Appearance','থিম'],['Enable','চালু করুন'],['Dark Mode','ডার্ক মোড'],['Light Mode','লাইট মোড'],['Edit Profile','প্রোফাইল এডিট'],['Help & Support','হেল্প ও সাপোর্ট'],['Privacy Policy','প্রাইভেসি পলিসি'],['My Ratings','আমার রেটিং'],
+['No purchases yet.','এখনো কোনো কেনাকাটা নেই।'],['No downloaded apps yet.','এখনো কোনো অ্যাপ ডাউনলোড করা হয়নি।'],["You haven't rated any apps.",'আপনি এখনো কোনো অ্যাপে রেটিং দেননি।'],['Logout','লগআউট'],['Language','ভাষা'],['Choose your language','আপনার ভাষা বেছে নিন'],
+['Choose an Avatar','অবতার বেছে নিন'],['Loading avatars...','অবতার লোড হচ্ছে...'],['App logo (default)','অ্যাপ লোগো (ডিফল্ট)'],['Upload from gallery','গ্যালারি থেকে আপলোড'],['Notifications','নোটিফিকেশন'],['Loading...','লোড হচ্ছে...'],['No new notifications.','কোনো নতুন নোটিফিকেশন নেই।'],
+['Display name','ডিসপ্লে নাম'],['Email','ইমেইল'],['Save changes','পরিবর্তন সেভ করুন'],['Keep your account details up to date.','আপনার অ্যাকাউন্টের তথ্য হালনাগাদ রাখুন।'],
+['My Favorites','আমার ফেভারিট'],['Apps you love, saved in one place.','আপনার পছন্দের অ্যাপগুলো এক জায়গায়।'],['No favorites yet. Tap the heart on any app to save it here.','এখনো কোনো ফেভারিট নেই। যেকোনো অ্যাপে হার্ট চেপে এখানে সেভ করুন।'],['Remove from favorites','ফেভারিট থেকে সরান'],
+['Sign In','সাইন ইন'],['Create Account','অ্যাকাউন্ট তৈরি'],['Sign in to access your apps.','আপনার অ্যাপ পেতে সাইন ইন করুন।'],['Sign up to unlock features.','সব ফিচার পেতে সাইন আপ করুন।'],['Sign Up','সাইন আপ'],["Don't have an account? Sign Up",'অ্যাকাউন্ট নেই? সাইন আপ করুন'],['Already have an account? Sign In','অ্যাকাউন্ট আছে? সাইন ইন করুন'],['OR','অথবা'],['Continue with Google','Google দিয়ে চালিয়ে যান'],['Full Name','পুরো নাম'],['Email Address','ইমেইল ঠিকানা'],['Password','পাসওয়ার্ড'],
+['Your purchases, payment status and panel keys.','আপনার কেনাকাটা, পেমেন্টের অবস্থা ও প্যানেল কী।'],['App Orders','অ্যাপ অর্ডার'],['Panel Keys','প্যানেল কী'],['pending','অপেক্ষমাণ'],['approved','অনুমোদিত'],['rejected','বাতিল'],['Download','ডাউনলোড'],['Download not available','ডাউনলোড পাওয়া যাচ্ছে না'],
+['Payment is being verified. Download unlocks as soon as the admin approves it.','পেমেন্ট যাচাই চলছে। অ্যাডমিন অনুমোদন করলেই ডাউনলোড চালু হবে।'],['YOUR KEY','আপনার কী'],['Copy key','কী কপি করুন'],
+['Payment approved. Your key is being prepared and will show here very soon.','পেমেন্ট অনুমোদিত। আপনার কী প্রস্তুত হচ্ছে, খুব শীঘ্রই এখানে দেখা যাবে।'],['Payment is being verified. Your key will appear here after approval.','পেমেন্ট যাচাই চলছে। অনুমোদনের পর কী এখানে দেখা যাবে।'],
+['No app orders yet.','এখনো কোনো অ্যাপ অর্ডার নেই।'],['Apps you buy will show here.','কেনা অ্যাপগুলো এখানে দেখা যাবে।'],['No panel keys yet.','এখনো কোনো প্যানেল কী নেই।'],['Keys of panels you buy will show here.','কেনা প্যানেলের কী এখানে দেখা যাবে।'],
+['Automated Checkout','অটোমেটেড চেকআউট'],['Select your preferred payment method','আপনার পছন্দের পেমেন্ট মেথড বেছে নিন'],['Merchant Account','মার্চেন্ট অ্যাকাউন্ট'],['Amount:','পরিমাণ:'],['Sender Account Number','প্রেরকের অ্যাকাউন্ট নম্বর'],['Transaction ID (TrxID)','ট্রানজেকশন আইডি (TrxID)'],['Verify Payment','পেমেন্ট যাচাই করুন'],['Processing...','প্রসেসিং...'],['Payment Pending!','পেমেন্ট অপেক্ষমাণ!'],
+['Your payment information has been submitted. The app will be unlocked for download after admin verification.','আপনার পেমেন্টের তথ্য জমা হয়েছে। অ্যাডমিন যাচাই করলে অ্যাপটি ডাউনলোডের জন্য খুলে যাবে।'],['Previous buyer discount applied','আগের ক্রেতার ছাড় প্রয়োগ হয়েছে'],
+['Next','পরের ধাপ'],['← Back','← পেছনে'],['Copy number','নম্বর কপি করুন'],['✓ Copied','✓ কপি হয়েছে'],['Submit Deposit','ডিপোজিট জমা দিন'],['Submitting...','জমা হচ্ছে...'],['No wallet activity yet.','এখনো কোনো ওয়ালেট কার্যকলাপ নেই।'],['✅ Added','✅ যুক্ত হয়েছে'],['❌ Rejected','❌ বাতিল'],['⏳ Pending','⏳ অপেক্ষমাণ'],['🛒 Purchase','🛒 কেনাকাটা'],
+['Amount (৳20 - ৳10,000)','পরিমাণ (৳২০ - ৳১০,০০০)'],['Sender Account Number','প্রেরকের অ্যাকাউন্ট নম্বর'],
+['Turn on notifications','নোটিফিকেশন চালু করুন'],['Enable notifications to get instant alerts whenever new apps and updates are published.','নতুন অ্যাপ ও আপডেট এলেই সাথে সাথে জানতে নোটিফিকেশন চালু করুন।'],['Subscribe','সাবস্ক্রাইব'],
+['On iPhone/iPad, first tap Share → Add to Home Screen, then open the app from your home screen and tap Subscribe.','আইফোন/আইপ্যাডে আগে Share → Add to Home Screen করুন, তারপর হোম স্ক্রিন থেকে অ্যাপ খুলে Subscribe চাপুন।'],
+['Notification service is not ready yet. Please reload the page and try again.','নোটিফিকেশন সার্ভিস এখনো প্রস্তুত নয়। পেজ রিলোড করে আবার চেষ্টা করুন।'],
+['Notifications are blocked for this site. Open your browser Site settings, set Notifications to Allow, then reload the page.','এই সাইটের নোটিফিকেশন ব্লক করা আছে। ব্রাউজারের Site settings থেকে Notifications "Allow" করে পেজ রিলোড করুন।'],
+['Notifications are on. You will get alerts for new apps!','নোটিফিকেশন চালু হয়েছে। নতুন অ্যাপের খবর পাবেন!'],
+['Under Maintenance','রক্ষণাবেক্ষণ চলছে'],['CLOSE','বন্ধ করুন'],
+['Please login to buy this app.','এই অ্যাপ কিনতে আগে লগইন করুন।'],['Please login first.','আগে লগইন করুন।'],['Please login to add favorites.','ফেভারিট করতে লগইন করুন।'],['Please login to view notifications.','নোটিফিকেশন দেখতে লগইন করুন।'],['Please login to write a review.','রিভিউ লিখতে লগইন করুন।'],['Please select a star rating first!','আগে স্টার রেটিং বেছে নিন!'],['Review deleted successfully!','রিভিউ ডিলিট হয়েছে!'],['Review updated!','রিভিউ আপডেট হয়েছে!'],['Thanks for your review!','রিভিউ দেওয়ার জন্য ধন্যবাদ!'],['Profile updated successfully.','প্রোফাইল আপডেট হয়েছে।'],['Profile picture updated!','প্রোফাইল ছবি আপডেট হয়েছে!'],['Please enter email and password.','ইমেইল ও পাসওয়ার্ড দিন।'],['Please enter your name.','আপনার নাম দিন।'],['Account created successfully!','অ্যাকাউন্ট তৈরি হয়েছে!'],['Please enter Sender Number and TrxID!','প্রেরকের নম্বর ও TrxID দিন!'],['Download link not available yet.','ডাউনলোড লিংক এখনো নেই।'],['App information is not available. Please refresh the page.','অ্যাপের তথ্য পাওয়া যায়নি। পেজ রিফ্রেশ করুন।'],['Please enter a display name.','একটি ডিসপ্লে নাম দিন।'],['Number copied!','নম্বর কপি হয়েছে!'],['Failed to copy number.','নম্বর কপি করা যায়নি।'],['Key copied!','কী কপি হয়েছে!'],['Wallet balance is not enough. Please add money.','ওয়ালেটে পর্যাপ্ত টাকা নেই। টাকা যোগ করুন।'],['Failed to submit. Please try again.','জমা দেওয়া যায়নি। আবার চেষ্টা করুন।'],['Payment failed. Please try again.','পেমেন্ট ব্যর্থ হয়েছে। আবার চেষ্টা করুন।'],['Amount must be between ৳20 and ৳10,000.','পরিমাণ ৳২০ থেকে ৳১০,০০০ এর মধ্যে হতে হবে।'],['Payment submission failed. Please check your internet connection and try again.','পেমেন্ট জমা হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।'],['Are you sure you want to delete your review?','আপনি কি নিশ্চিতভাবে রিভিউটি ডিলিট করতে চান?'],['Please login to buy this app.','এই অ্যাপ কিনতে আগে লগইন করুন।'],['Please login first.','আগে লগইন করুন।']
+];
+const BN_EN = [
+['আরও পড়ুন','Read more'],['কম দেখুন','Show less'],['রিভিউ লিখুন','Write a Review'],['এখনো কোনো রিভিউ নেই','No reviews yet'],['প্রথম রিভিউটা আপনিই দিন!','Be the first to share your thoughts!'],
+['😞 খুবই খারাপ','😞 Very bad'],['😕 খারাপ','😕 Bad'],['😐 ঠিকঠাক','😐 Okay'],['😊 ভালো','😊 Good'],['🤩 দারুণ!','🤩 Excellent!'],
+['ফ্রি ডাউনলোড করতে আগে লগইন করুন, তারপর রেটিং দিন।','Please log in first, then leave a rating to download for free.'],['রেটিং দিয়ে ফ্রি ডাউনলোড করুন','Rate to download for free'],
+['ইন্টারনেট সংযোগ নেই','No internet connection'],['আবার অনলাইনে ফিরে এসেছেন','You are back online'],
+['কত টাকা যোগ করবেন?','How much do you want to add?'],['পেমেন্ট মেথড বেছে নিন','Choose a payment method'],['কীভাবে টাকা পাঠাবেন?','How will you send the money?'],
+['নম্বরে Send Money','Send Money to the number'],['নম্বর কপি করে অ্যাপ থেকে পাঠান','Copy the number and send from your app'],['QR স্ক্যান','Scan QR'],['QR স্ক্যান করুন','Scan the QR code'],['QR স্ক্যান বা ডাউনলোড করে পাঠান','Scan or download the QR to pay'],
+['থেকে এই নম্বরে','app: send to this number'],['করুন',''],['দিয়ে QR স্ক্যান করে','app: scan the QR and send'],['পাঠান',''],['আমি টাকা পাঠিয়েছি','I have sent the money'],['পেমেন্টের তথ্য দিন','Enter payment details'],
+['যে নম্বর থেকে পাঠিয়েছেন (01XXXXXXXXX)','Sender number (01XXXXXXXXX)'],['অ্যাডমিন যাচাই করলে টাকা ব্যালেন্সে যুক্ত হবে।','The balance is added once the admin verifies the payment.'],
+['উপরের নম্বরে Send Money করুন','Send Money to the number above'],['নিজের নম্বর ও TrxID নিচে লিখুন','Enter your number and TrxID below'],['Verify চাপুন — অ্যাডমিন অ্যাপ্রুভ করলেই ডাউনলোড চালু','Tap Verify — download unlocks once the admin approves'],
+['QR স্ক্যান করে পেমেন্ট করুন, অথবা নম্বরে Send Money করুন','Scan the QR to pay, or send money to the number'],['বড় করে দেখুন','View larger'],['ডাউনলোড','Download'],['অন্য ফোন দিয়ে স্ক্যান করুন · বন্ধ করতে ট্যাপ করুন','Scan with another phone · tap to close'],
+['Payment Approved! আপনার অ্যাপটি জানালা হচ্ছে...','Payment approved! Your app is downloading...'],['আপনার পেমেন্টটি বাতিল করা হয়েছে। অনুগ্রহ করে সঠিক তথ্য দিয়ে পুনরায় চেষ্টা করুন।','Your payment was rejected. Please try again with the correct details.'],
+['সঠিক সেন্ডার নম্বর দিন (১১ ডিজিট, 01 দিয়ে শুরু)।','Enter a valid sender number (11 digits, starting with 01).'],['সঠিক TrxID দিন (৬-২০ অক্ষর/সংখ্যা)।','Enter a valid TrxID (6-20 letters/numbers).'],['এই TrxID দিয়ে আগেই ডিপোজিট রিকোয়েস্ট করা হয়েছে।','A deposit request was already made with this TrxID.'],
+['✅ ডিপোজিট রিকোয়েস্ট জমা হয়েছে। যাচাইয়ের পর ব্যালেন্সে যুক্ত হবে।','✅ Deposit request submitted. It will be added to your balance after verification.'],['✅ Payment successful! আপনার অ্যাপটি ডাউনলোড হচ্ছে...','✅ Payment successful! Your app is downloading...'],
+['ছবিটা নতুন ট্যাবে খুলেছে। ছবির ওপর চেপে ধরে "Save image" করুন।','The image opened in a new tab. Press and hold it, then choose "Save image".']
+];
+const M_BN = new Map(), M_EN = new Map();
+EN_BN.forEach(p => { if (!M_BN.has(p[0])) M_BN.set(p[0], p[1]); });
+BN_EN.forEach(p => { if (!M_EN.has(p[0])) M_EN.set(p[0], p[1]); });
+const D_BN = [
+  [/^(Buy Now|Buy Premium) · ৳(.+)$/, m => (m[1] === 'Buy Now' ? 'এখনই কিনুন' : 'প্রিমিয়াম কিনুন') + ' · ৳' + m[2]],
+  [/^Pay (৳[\d,]+) from Wallet \(Balance (৳[\d,]+)\)$/, m => 'ওয়ালেট থেকে ' + m[1] + ' পরিশোধ করুন (ব্যালেন্স ' + m[2] + ')'],
+  [/^Wallet (৳[\d,]+) — (৳[\d,]+) short$/, m => 'ওয়ালেটে ' + m[1] + ' আছে — ' + m[2] + ' কম'],
+  [/^Reply from (.+)$/, m => m[1] + '-এর উত্তর'],
+  [/^See all (\d+) ratings$/, m => 'সব ' + m[1] + 'টি রেটিং দেখুন'],
+  [/^([\d.]+) • (\d+) ratings?$/, m => m[1] + ' • ' + m[2] + 'টি রেটিং'],
+  [/^20% previous-buyer discount applied — you save (৳\d+)$/, m => 'আগের ক্রেতার ২০% ছাড় প্রয়োগ হয়েছে — আপনি ' + m[1] + ' বাঁচাচ্ছেন'],
+  [/^This order was rejected\.(?: Reason: (.*))?$/, m => 'এই অর্ডারটি বাতিল করা হয়েছে।' + (m[1] ? ' কারণ: ' + m[1] : '')],
+  [/^Pay (৳[\d,]+) from your wallet for "(.*)"\?$/, m => '"' + m[2] + '" এর জন্য ওয়ালেট থেকে ' + m[1] + ' পরিশোধ করবেন?']
+];
+const D_EN = [
+  [/^(\d+) টি রিভিউ$/, m => m[1] + ' reviews'],
+  [/^🔥 (\d+) দিনের streak! চালিয়ে যান$/, m => '🔥 ' + m[1] + '-day streak! Keep it going'],
+  [/^⏳ (৳[\d,]+) যাচাইয়ের অপেক্ষায়$/, m => '⏳ ' + m[1] + ' awaiting verification'],
+  [/^✅ আপনার (৳[\d,]+) ডিপোজিট অ্যাপ্রুভ হয়েছে!$/, m => '✅ Your ' + m[1] + ' deposit has been approved!'],
+  [/^❌ ডিপোজিট বাতিল হয়েছে(?:: (.*))?। সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।$/, m => '❌ Your deposit was rejected' + (m[1] ? ': ' + m[1] : '') + '. Please try again with the correct details.']
+];
+function tr(s) {
+  const t = String(s).replace(/\s+/g, ' ').trim();
+  if (!t) return s;
+  const map = lang === 'bn' ? M_BN : M_EN, dyn = lang === 'bn' ? D_BN : D_EN;
+  let r = map.get(t);
+  if (r === undefined) for (const d of dyn) { const m = t.match(d[0]); if (m) { r = d[1](m); break; } }
+  if (r === undefined) return s;
+  return String(s).match(/^\s*/)[0] + r + String(s).match(/\s*$/)[0];
+}
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE']);
+const ATTRS = ['placeholder', 'title', 'aria-label'];
+const store = new WeakMap(), astore = new WeakMap();
+function procAttrs(e) {
+  ATTRS.forEach(a => {
+    if (!e.hasAttribute(a)) return;
+    let m = astore.get(e); if (!m) { m = {}; astore.set(e, m); }
+    const cur = e.getAttribute(a), rec = m[a];
+    const src = rec && cur === rec.out ? rec.src : cur;
+    const out = tr(src);
+    if (out !== src || rec) m[a] = { src, out };
+    if (cur !== out) e.setAttribute(a, out);
+  });
+}
+function procNode(n) {
+  if (n.nodeType === 3) {
+    const p = n.parentNode; if (p && SKIP.has(p.tagName)) return;
+    const rec = store.get(n);
+    const src = rec && n.data === rec.out ? rec.src : n.data;
+    const out = tr(src);
+    if (out !== src || rec) store.set(n, { src, out });
+    if (n.data !== out) n.data = out;
+  } else if (n.nodeType === 1) {
+    if (SKIP.has(n.tagName)) return;
+    procAttrs(n);
+    for (let c = n.firstChild; c; c = c.nextSibling) procNode(c);
+  }
+}
+const applyAll = () => procNode(document.body);
+new MutationObserver(muts => {
+  muts.forEach(m => {
+    if (m.type === 'characterData') procNode(m.target);
+    else if (m.type === 'attributes') procAttrs(m.target);
+    else m.addedNodes.forEach(procNode);
+  });
+}).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+['alert', 'confirm'].forEach(n => {
+  const f = window[n];
+  window[n] = function (m) { return f.call(window, typeof m === 'string' ? tr(m) : m); };
+});
+if (navigator.share) {
+  const ns = navigator.share.bind(navigator);
+  navigator.share = d => ns(d && d.text ? Object.assign({}, d, { text: d.text.replace(' এ দেখুন', ' — check it out') }) : d);
+}
+
+/* ============================ LANGUAGE ============================ */
+const langName = l => (l === 'bn' ? 'বাংলা' : 'English');
+const guestLang = () => (LS.get('av_guest_lang') === 'bn' ? 'bn' : 'en');
+function buildLangUI() {
+  const ps = $('#profile-view .profile-settings'), edit = ps && $('.setting-row[onclick*="openEditProfileModal"]', ps);
+  if (ps && !$('#row-lang')) {
+    const row = mk('div', 'setting-row', '<span style="font-weight:500"><i class="fa-solid fa-language" style="color:#8b5cf6;margin-right:8px"></i> Language</span><span style="display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:.85rem"><b id="lang-cur" style="font-weight:600"></b><i class="fa-solid fa-chevron-right" style="font-size:.9rem"></i></span>');
+    row.id = 'row-lang'; row.style.cursor = 'pointer'; row.onclick = openLang;
+    ps.insertBefore(row, edit || null);
+  }
+  if (!$('#lang-modal')) {
+    const m = mk('div', 'custom-modal', '<div class="modal-box"><span class="close-modal-btn">&times;</span><h3>Choose your language</h3><div class="lang-opts"><button type="button" data-l="en">English</button><button type="button" data-l="bn">বাংলা</button></div></div>');
+    m.id = 'lang-modal';
+    m.addEventListener('click', e => {
+      if (e.target === m || e.target.closest('.close-modal-btn')) m.style.display = 'none';
+      const b = e.target.closest('[data-l]'); if (b) { setLang(b.dataset.l, true); m.style.display = 'none'; }
+    });
+    document.body.appendChild(m);
+  }
+  const card = $('#auth-view .auth-card');
+  if (card && !$('.av-lang-switch', card)) {
+    const sw = mk('div', 'av-lang-switch', '<button type="button" data-l="en">English</button><button type="button" data-l="bn">বাংলা</button>');
+    sw.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) setLang(b.dataset.l, true); });
+    card.prepend(sw);
+  }
+}
+function openLang() { $('#lang-modal').style.display = 'flex'; paintLang(); }
+function paintLang() {
+  $$('#lang-modal [data-l], .av-lang-switch [data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+  const c = $('#lang-cur'); if (c) c.textContent = langName(lang);
+}
+function setLang(l, persist) {
+  lang = l === 'bn' ? 'bn' : 'en';
+  document.documentElement.lang = lang;
+  resetReplies();
+  applyAll();
+  paintLang();
+  try { if (appsData.length) applySorting(); } catch (e) {}
+  decorateReplies();
+  if (!persist) return;
+  const u = window.firebaseAuth && window.firebaseAuth.currentUser;
+  if (u) {
+    const { doc, setDoc } = window.firestoreDB;
+    setDoc(doc(window.firebaseDb, 'users', u.uid), { lang }, { merge: true }).catch(e => console.warn('Language not saved', e));
+  } else LS.set('av_guest_lang', lang);
+}
+
+/* ============================ CATEGORIES ============================ */
+const BUILTIN = [
+  { key: 'apps', label: 'Apps', icon: 'fa-mobile-screen' }, { key: 'games', label: 'Games', icon: 'fa-gamepad' },
+  { key: 'panel', label: 'Panel', icon: 'fa-table-columns' }, { key: 'premium', label: 'Premium', icon: 'fa-crown' },
+  { key: 'source', label: 'Source Code', icon: 'fa-code' }
+];
+const ALLCAT = { key: 'all', label: 'Explore All', icon: 'fa-compass' };
+const TITLES = { all: 'Explore All', apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes' };
+let custom = []; try { custom = JSON.parse(LS.get('av_cats') || '[]'); } catch (e) {}
+let curCat = 'apps';
+const allCats = () => BUILTIN.concat(custom);
+const labelOf = k => { if (k === 'all') return 'Explore All'; const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
+function regLabels() { custom.forEach(c => { if (c.labelBn) M_BN.set(c.label, c.labelBn); }); }
+function buildNav() {
+  const nav = $('.categories-nav'); if (!nav) return;
+  nav.innerHTML = '';
+  allCats().concat([ALLCAT]).forEach(c => {
+    const b = mk('button', 'cat-btn' + (c.key === curCat ? ' active' : ''));
+    b.type = 'button'; b.dataset.category = c.key;
+    b.append(mk('i', 'fa-solid ' + (c.icon || 'fa-tag')), document.createTextNode(' ' + c.label));
+    b.addEventListener('click', () => selectCat(c.key));
+    nav.appendChild(b);
+  });
+  procNode(nav);
+}
+function selectCat(k, silent) {
+  curCat = k;
+  $$('.categories-nav .cat-btn').forEach(b => b.classList.toggle('active', b.dataset.category === k));
+  const gt = $('#grid-title'); gt.textContent = TITLES[k] || labelOf(k); procNode(gt);
+  $('#sort-select').style.display = (k === 'apps' || k === 'games') ? 'none' : 'block';
+  if (!silent) { const a = $('.categories-nav .cat-btn.active'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
+  if (silent && !appsData.length) return;
+  applySorting();
+  if (!silent) showCategoryDialog(k);
+}
+
+/* --- wrappers around existing functions --- */
+const _gu = window.getUpdateBadgeText;
+window.getUpdateBadgeText = function (a, d) { const r = _gu.apply(this, arguments); return r === 'NEW VERSION' ? '' : r; };   // no more "NEW VERSION" badge
+const glow = a => a && a.category === 'premium';       // change to: isPaidApp(a)  to glow every paid app
+function afterRender() {
+  $$('.app-card[data-id]').forEach(c => {
+    const a = appsData.find(x => x.id === c.dataset.id); if (!a) return;
+    const p = $('.app-category', c);
+    if (p) { const l = tr(labelOf(a.category)); p.textContent = lang === 'bn' ? l : l.toUpperCase(); }
+    c.classList.toggle('premium-glow', !!glow(a));
+  });
+  $$('.pn-card').forEach(c => {
+    const m = (c.getAttribute('onclick') || '').match(/=>'([^']*)'/);
+    const a = m && appsData.find(x => x.id === m[1]);
+    c.classList.toggle('premium-glow', !!glow(a));
+  });
+  const fv = $('#favorites-view'); if (fv && !fv.classList.contains('hidden')) renderFavs();
+}
+const _ra = window.renderApps;
+window.renderApps = function () { const r = _ra.apply(this, arguments); afterRender(); return r; };
+const _oad = window.openAppDetails;
+window.openAppDetails = async function () {
+  const r = await _oad.apply(this, arguments);
+  const k = $('.details-kicker span'); if (k) { const id = k.textContent.trim().toLowerCase(); k.textContent = tr(labelOf(id)) || k.textContent; }
+  return r;
+};
+
+/* ============================= FAVORITES ============================= */
+let favIds = new Set(), favUnsub = null;
+function removeFav(id) {
+  const u = window.firebaseAuth.currentUser; if (!u) return;
+  const { doc, deleteDoc } = window.firestoreDB;
+  deleteDoc(doc(window.firebaseDb, 'users', u.uid, 'favorites', id)).catch(e => console.warn(e));
+}
+function favCard(a) {
+  const c = mk('div', 'app-card'); c.dataset.id = a.id; c.setAttribute('onclick', 'openAppDetails(this)');
+  const x = mk('button', 'fav-x', '<i class="fa-solid fa-heart"></i>'); x.type = 'button'; x.title = 'Remove from favorites';
+  x.onclick = ev => { ev.stopPropagation(); removeFav(a.id); };
+  const ic = mk('div', 'app-icon');
+  if (a.iconUrl) { const im = new Image(); im.src = a.iconUrl; im.alt = ''; im.loading = 'lazy'; im.style.cssText = 'width:100%;height:100%;border-radius:inherit;object-fit:cover'; ic.appendChild(im); ic.style.background = 'transparent'; }
+  else ic.innerHTML = '<i class="fa-solid fa-image"></i>';
+  const h = mk('h3'); h.textContent = a.title || 'App';
+  const p = mk('p'); const l = tr(labelOf(a.category)); p.textContent = lang === 'bn' ? l : l.toUpperCase();
+  const r = mk('div', 'card-rating', '<span></span> <i class="fa-solid fa-star"></i>'); r.firstChild.textContent = a.rating ? parseFloat(a.rating).toFixed(1) : '0.0';
+  const b = mk('button', 'btn-install', 'View');
+  c.append(x, ic, h, p, r, b);
+  if (glow(a)) c.classList.add('premium-glow');
+  return c;
+}
+function renderFavs() {
+  const g = $('#fav-grid'); if (!g) return;
+  g.innerHTML = '';
+  const items = Array.from(favIds).map(id => appsData.find(a => a.id === id)).filter(Boolean);
+  if (!items.length) { g.appendChild(mk('div', 'fav-empty', '<i class="fa-solid fa-heart"></i><div>No favorites yet. Tap the heart on any app to save it here.</div>')); return; }
+  items.forEach(a => g.appendChild(favCard(a)));
+}
+window.avOpenFavorites = function () {
+  if (!window.firebaseAuth.currentUser) { alert('Please login to add favorites.'); switchView('auth'); return; }
+  switchView('favorites'); renderFavs();
+};
+function buildFavUI() {
+  if (!$('#favorites-view')) {
+    const s = mk('section', 'view hidden', '<div class="fav-head"><h2>My Favorites</h2><p>Apps you love, saved in one place.</p></div><div class="app-grid" id="fav-grid"></div>');
+    s.id = 'favorites-view'; $('#main-content').appendChild(s);
+  }
+  const ha = $('.header-actions');
+  if (ha && !$('.header-actions .fa-heart')) {
+    const h = mk('i', 'fa-solid fa-heart desk-only'); h.title = 'Favorites'; h.onclick = window.avOpenFavorites;
+    ha.insertBefore(h, $('#bell-wrap') || ha.firstChild);
+  }
+  const nav = $('#av-nav');
+  if (nav) nav.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b && b.dataset.n === 'fav') { e.stopImmediatePropagation(); e.preventDefault(); window.avOpenFavorites(); }
+  }, true);
+}
+const _sv = window.switchView;
+window.switchView = function (v) {
+  _sv.apply(this, arguments);
+  if (v === 'favorites') $$('#av-nav button').forEach(b => b.classList.toggle('on', b.dataset.n === 'fav'));
+};
+function startFavs(u) {
+  stopFavs();
+  const { collection, onSnapshot } = window.firestoreDB;
+  favUnsub = onSnapshot(collection(window.firebaseDb, 'users', u.uid, 'favorites'), snap => {
+    favIds = new Set(); snap.forEach(d => favIds.add(d.id)); renderFavs();
+  }, () => {});
+}
+function stopFavs() { if (favUnsub) { try { favUnsub(); } catch (e) {} } favUnsub = null; favIds = new Set(); renderFavs(); }
+
+/* ===================== SUBSCRIBE (NOTIFICATIONS) BANNER ===================== */
+function buildSub() {
+  if ($('#sub-banner')) return;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window.navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  const b = mk('div', 'sub-banner', '<div class="sb-ic"><i class="fa-solid fa-bell"></i></div><div class="sb-t"><b>Turn on notifications</b><span></span></div><button type="button" class="sb-btn"><i class="fa-solid fa-bell"></i> Subscribe</button>');
+  b.id = 'sub-banner'; b.hidden = true;
+  $('span', b).textContent = ios ? 'On iPhone/iPad, first tap Share → Add to Home Screen, then open the app from your home screen and tap Subscribe.' : 'Enable notifications to get instant alerts whenever new apps and updates are published.';
+  const anchor = $('#home-banners'); if (anchor) anchor.after(b); else $('#home-view').prepend(b);
+  const t0 = Date.now();
+  const subscribed = () => { const os = window.__os; try { return !!(os && os.Notifications.permission && os.User.PushSubscription.optedIn); } catch (e) { return false; } };
+  const refresh = () => {
+    if (!window.__os) { b.hidden = (typeof Notification !== 'undefined' && Notification.permission === 'granted' && Date.now() - t0 < 6000); return; }
+    b.hidden = subscribed();
+  };
+  $('.sb-btn', b).onclick = async () => {
+    const os = window.__os;
+    if (!os) { alert('Notification service is not ready yet. Please reload the page and try again.'); return; }
+    try {
+      if (os.Notifications.permissionNative === 'denied') { alert('Notifications are blocked for this site. Open your browser Site settings, set Notifications to Allow, then reload the page.'); return; }
+      await os.Notifications.requestPermission();
+      if (os.Notifications.permission) { await os.User.PushSubscription.optIn(); alert('Notifications are on. You will get alerts for new apps!'); }
+    } catch (e) { console.error(e); alert('Could not turn on notifications: ' + (e && e.message || e)); }
+    refresh();
+  };
+  refresh(); setInterval(refresh, 1500);
+}
+
+/* ====================== PROFILE PICTURE FROM GALLERY ====================== */
+function pickFile(file) {
+  if (!file || !/^image\//.test(file.type)) return alert('Please choose an image file.');
+  if (file.size > 15 * 1024 * 1024) return alert('Image is too large (max 15 MB).');
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
+    c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, S, S);
+    URL.revokeObjectURL(url);
+    const data = c.toDataURL('image/jpeg', 0.82);
+    if (data.length > 200000) return alert('Could not shrink this image. Try another one.');
+    window.selectAvatar(data);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('Could not read this image.'); };
+  img.src = url;
+}
+const _oas = window.openAvatarSelection;
+window.openAvatarSelection = async function () {
+  const r = await _oas.apply(this, arguments);
+  const m = $('#avatar-modal'), g = $('#avatar-grid');
+  if (m && g && m.style.display === 'flex' && !$('.av-up', g)) {
+    let inp = $('#av-file'); if (!inp) { inp = mk('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'av-file'; inp.hidden = true; inp.onchange = () => { pickFile(inp.files[0]); inp.value = ''; }; document.body.appendChild(inp); }
+    const t = mk('div', 'av-up', '<b><i class="fa-solid fa-camera"></i></b><small>Upload from gallery</small>');
+    t.onclick = () => inp.click(); g.prepend(t); procNode(t);
+  }
+  return r;
+};
+
+/* ===================== REVIEW REPLIES: TRANSLATE ===================== */
+const bnMap = new Map();
+async function indexReplies(appId) {
+  const { collection, getDocs } = window.firestoreDB;
+  const snap = await getDocs(collection(window.firebaseDb, 'apps', appId, 'reviews'));
+  snap.forEach(d => { const x = d.data(); if (x.publisherReply && x.publisherReplyBn && x.publisherReplyBnFor === x.publisherReply) bnMap.set(String(x.publisherReply).trim(), x.publisherReplyBn); });
+}
+function resetReplies() {
+  $$('.review-reply[data-tr]').forEach(b => {
+    const t = $('.rr-text', b); if (t && b.dataset.en) t.textContent = b.dataset.en;
+    const row = $('.rr-tr-row', b); if (row) row.remove();
+    delete b.dataset.tr;
+  });
+}
+function decorateReplies() {
+  $$('.review-reply:not([data-tr])').forEach(box => {
+    const tx = $('.rr-text', box); if (!tx) return;
+    box.dataset.tr = '1';
+    const en = tx.textContent.trim(), bn = bnMap.get(en) || '';
+    box.dataset.en = en;
+    let showing = 'en';
+    const row = mk('div', 'rr-tr-row');
+    const b1 = mk('button', 'rr-tr', '<i class="fa-solid fa-language"></i> <span>Translate</span>'); b1.type = 'button';
+    const b2 = mk('button', 'rr-tr', '<i class="fa-solid fa-globe"></i> <span>Other language</span>'); b2.type = 'button';
+    const label = () => { $('span', b1).textContent = showing === 'en' ? 'Translate' : 'See original'; };
+    const show = w => { showing = w; tx.textContent = w === 'bn' ? bn : en; label(); procNode(b1); };
+    const gt = () => window.open('https://translate.google.com/?sl=en&tl=auto&op=translate&text=' + encodeURIComponent(en), '_blank', 'noopener');
+    b1.onclick = () => { if (bn) show(showing === 'en' ? 'bn' : 'en'); else gt(); };
+    b2.onclick = gt;
+    row.append(b1, b2); box.appendChild(row); procNode(row);
+    if (bn && lang === 'bn') show('bn');
+  });
+}
+const _lar = window.loadAppReviews;
+window.loadAppReviews = async function (id) {
+  const r = await _lar.apply(this, arguments);
+  try { await indexReplies(id); } catch (e) {}
+  resetReplies(); decorateReplies();
+  return r;
+};
+let decT = null;
+const decObs = new MutationObserver(() => { clearTimeout(decT); decT = setTimeout(decorateReplies, 120); });
+['#details-container', '#all-reviews-list'].forEach(s => { const e = $(s); if (e) decObs.observe(e, { childList: true, subtree: true }); });
+
+/* =============================== START =============================== */
+LS.del('av_notice_closed'); try { sessionStorage.removeItem('av_notice_closed'); } catch (e) {}   // notice can never stay hidden
+onReady(() => {
+  regLabels();
+  buildLangUI(); buildFavUI(); buildSub();
+  buildNav(); selectCat('apps', true);                       // the store now opens on "Apps"
+  setLang(guestLang());
+  let tries = 0;
+  (function waitFb() {
+    if (!(window.firestoreDB && window.firebaseDb && window.authProviders && window.firebaseAuth)) {
+      if (++tries < 100) setTimeout(waitFb, 100);   // Firebase module loads a moment later
+      return;
+    }
+  const { doc, onSnapshot, getDoc } = window.firestoreDB;
+  onSnapshot(doc(window.firebaseDb, 'settings', 'categories'), s => {
+    const d = s.exists() ? s.data() : {};
+    custom = (Array.isArray(d.items) ? d.items : []).filter(x => x && x.key && x.label)
+      .map(x => ({ key: String(x.key), label: String(x.label), labelBn: x.labelBn ? String(x.labelBn) : '', icon: x.icon || 'fa-tag' }));
+    LS.set('av_cats', JSON.stringify(custom));
+    regLabels();
+    if (curCat !== 'all' && !allCats().some(c => c.key === curCat)) curCat = 'apps';
+    buildNav(); selectCat(curCat, true);
+    if (lang === 'bn') applyAll();
+  }, e => console.warn('Categories not available:', e.code));
+  window.authProviders.onAuthStateChanged(window.firebaseAuth, async u => {
+    if (u) {
+      startFavs(u);
+      try {
+        const s = await getDoc(doc(window.firebaseDb, 'users', u.uid));
+        const l = s.exists() && s.data().lang;
+        setLang(l === 'bn' ? 'bn' : l === 'en' ? 'en' : guestLang());
+      } catch (e) {}
+    } else { stopFavs(); setLang(guestLang()); }
+  });
+  })();
+});
+})();
+
+</script>
 </body>
 
 </html>
