@@ -37,8 +37,10 @@
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       OneSignalDeferred.push(async function(OneSignal) {
         if (String(APP_CONFIG.ONESIGNAL_APP_ID).startsWith("YOUR_")) return;
-        await OneSignal.init({ appId: APP_CONFIG.ONESIGNAL_APP_ID, notifyButton: { enable: false }, allowLocalhostAsSecureOrigin: true });
-        window.__os = OneSignal;
+        try {
+          await OneSignal.init({ appId: APP_CONFIG.ONESIGNAL_APP_ID, notifyButton: { enable: false }, allowLocalhostAsSecureOrigin: true });
+          window.__os = OneSignal;
+        } catch (e) { window.__osErr = (e && e.message) || String(e); console.error("OneSignal init failed:", e); }
       });
     </script>
 
@@ -6934,6 +6936,15 @@ const CSS = `
 .rr-tr-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
 .rr-tr{border:none;background:none;color:var(--primary-color);font-weight:700;font-size:.78rem;cursor:pointer;padding:0;display:inline-flex;gap:6px;align-items:center}
 .rr-tr:hover{text-decoration:underline}
+/* category buttons (admin-defined sub folders) */
+.pn-seg{display:none!important}
+#sub-bar{display:flex;gap:8px;overflow-x:auto;padding:5px;margin:0 0 16px;border-radius:18px;background:var(--surface-color);border:1px solid var(--border-color);box-shadow:var(--shadow-sm);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#sub-bar::-webkit-scrollbar{display:none}
+#sub-bar button{flex:1 0 auto;border:none;background:transparent;padding:13px 18px;border-radius:14px;font-weight:800;font-size:.9rem;letter-spacing:.4px;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-transform:uppercase;transition:all .25s}
+#sub-bar button em{font-style:normal;font-size:.72rem;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.18)}
+#sub-bar button.on{color:#fff;background:linear-gradient(135deg,var(--primary-color),#7c3aed);box-shadow:0 8px 20px rgba(37,99,235,.35)}
+#sub-bar button.on em{background:rgba(255,255,255,.25)}
+
 `;
 const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
@@ -7165,6 +7176,7 @@ function afterRender() {
     const a = m && appsData.find(x => x.id === m[1]);
     c.classList.toggle('premium-glow', !!glow(a));
   });
+  $$('.pn-empty p').forEach(x => { x.textContent = 'No apps in this button yet.'; });
   const fv = $('#favorites-view'); if (fv && !fv.classList.contains('hidden')) renderFavs();
 }
 const _ra = window.renderApps;
@@ -7255,7 +7267,13 @@ function buildSub() {
   };
   $('.sb-btn', b).onclick = async () => {
     const os = window.__os;
-    if (!os) { alert('Notification service is not ready yet. Please reload the page and try again.'); return; }
+    if (!os) {
+      const er = window.__osErr;
+      console.error('[Notifications] not started. OneSignal init error:', er || '(SDK script not loaded)');
+      alert(er ? 'Notifications could not start on this site (' + er + '). The site owner needs to check the OneSignal Site URL and the OneSignalSDKWorker.js file.'
+               : 'Notifications could not start. Your browser or an ad-blocker may be blocking the notification service. Turn it off for this site and reload the page.');
+      return;
+    }
     try {
       if (os.Notifications.permissionNative === 'denied') { alert('Notifications are blocked for this site. Open your browser Site settings, set Notifications to Allow, then reload the page.'); return; }
       await os.Notifications.requestPermission();
@@ -7339,6 +7357,56 @@ let decT = null;
 const decObs = new MutationObserver(() => { clearTimeout(decT); decT = setTimeout(decorateReplies, 120); });
 ['#details-container', '#all-reviews-list'].forEach(s => { const e = $(s); if (e) decObs.observe(e, { childList: true, subtree: true }); });
 
+
+/* ====================== CATEGORY BUTTONS (admin-defined) ====================== */
+const escA = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEF_SUBS = { panel: [{ key: 'nonroot', label: 'NON ROOT', labelBn: 'নন রুট' }, { key: 'root', label: 'ROOT', labelBn: 'রুট' }] };
+let subsMap = null; try { subsMap = JSON.parse(LS.get('av_subs') || 'null'); } catch (e) {}
+const subsOf = cat => (subsMap && Object.prototype.hasOwnProperty.call(subsMap, cat) && Array.isArray(subsMap[cat])) ? subsMap[cat] : (DEF_SUBS[cat] || []);
+const subSel = {};
+const subKeyOf = (a, list) => (a && a.panelType && list.some(s => s.key === a.panelType)) ? a.panelType : list[0].key;   // old/unknown -> first button
+const curSub = cat => { const l = subsOf(cat); if (!l.length) return null; return l.some(s => s.key === subSel[cat]) ? subSel[cat] : l[0].key; };
+function renderSubBar(cat, searching) {
+  const grid = $('#app-grid'); if (!grid) return;
+  let bar = $('#sub-bar');
+  if (!bar) {
+    bar = mk('div'); bar.id = 'sub-bar'; grid.parentNode.insertBefore(bar, grid);
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; subSel[curCat] = b.dataset.k; applySorting(); });
+  }
+  const list = cat === 'all' ? [] : subsOf(cat);
+  if (!list.length || searching) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  const act = curSub(cat), inCat = appsData.filter(a => a.category === cat);
+  bar.style.display = '';
+  bar.innerHTML = list.map(s => {
+    const n = inCat.filter(a => subKeyOf(a, list) === s.key).length;
+    const name = (lang === 'bn' && s.labelBn) ? s.labelBn : s.label;
+    return `<button type="button" data-k="${escA(s.key)}" class="${s.key === act ? 'on' : ''}">${escA(name)} <em>${n}</em></button>`;
+  }).join('');
+}
+window.applySorting = function () {
+  const sortVal = $('#sort-select').value;
+  const ab = $('.cat-btn.active'), category = ab ? ab.getAttribute('data-category') : 'all';
+  let f = category === 'all' ? [...appsData] : appsData.filter(a => a.category === category);
+  const q = DOM.searchInput.value.toLowerCase();
+  const list = category === 'all' ? [] : subsOf(category);
+  if (list.length && !q) { const k = curSub(category); f = f.filter(a => subKeyOf(a, list) === k); }
+  if (q) f = f.filter(a => (a.title && a.title.toLowerCase().includes(q)) || (a.category && a.category.toLowerCase().includes(q)));
+  if (sortVal === 'newest') f.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+  else if (sortVal === 'popular') f.sort((a, b) => (b.realDownloadCount || 0) - (a.realDownloadCount || 0));
+  else if (sortVal === 'rating') f.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  else if (sortVal === 'price_asc') f.sort((a, b) => (a.price || 0) - (b.price || 0));
+  else if (sortVal === 'price_desc') f.sort((a, b) => (b.price || 0) - (a.price || 0));
+  renderSubBar(category, !!q);
+  renderApps(f);
+};
+window.__av = { loadSubs: d => loadSubs(d), selectCat: k => selectCat(k) };
+function loadSubs(d) {
+  const m = d && d.map && typeof d.map === 'object' ? d.map : null;
+  if (m) Object.keys(m).forEach(k => { m[k] = (Array.isArray(m[k]) ? m[k] : []).filter(s => s && s.key && s.label).map(s => ({ key: String(s.key), label: String(s.label), labelBn: s.labelBn ? String(s.labelBn) : '' })); });
+  subsMap = m; LS.set('av_subs', JSON.stringify(m));
+  if (appsData.length) applySorting();
+}
+
 /* =============================== START =============================== */
 LS.del('av_notice_closed'); try { sessionStorage.removeItem('av_notice_closed'); } catch (e) {}   // notice can never stay hidden
 onReady(() => {
@@ -7353,6 +7421,7 @@ onReady(() => {
       return;
     }
   const { doc, onSnapshot, getDoc } = window.firestoreDB;
+  onSnapshot(doc(window.firebaseDb, 'settings', 'subcats'), s => loadSubs(s.exists() ? s.data() : null), e => console.warn('Category buttons not available:', e.code));
   onSnapshot(doc(window.firebaseDb, 'settings', 'categories'), s => {
     const d = s.exists() ? s.data() : {};
     custom = (Array.isArray(d.items) ? d.items : []).filter(x => x && x.key && x.label)
