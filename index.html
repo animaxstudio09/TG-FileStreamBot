@@ -3694,17 +3694,19 @@
                     }
 
                     let newAvg = newTotal / newCount;
-                    await updateDoc(appRef, {
-                        ratingSum: newTotal,
-                        ratingCount: newCount,
-                        rating: parseFloat(newAvg.toFixed(1))
-                    });
+                    try {
+                        await updateDoc(appRef, {
+                            ratingSum: newTotal,
+                            ratingCount: newCount,
+                            rating: parseFloat(newAvg.toFixed(1))
+                        });
+                    } catch (aggErr) { console.warn("App rating total not updated (Firestore rules must allow it):", aggErr && aggErr.code); }
                 }
 
                 alert(isEdit ? "Review updated!" : "Thanks for your review!");
                 loadAppReviews(currentAppForAction.id);
             } catch (e) {
-                console.error("Rating Error:", e);
+                console.error("Rating Error:", e); alert("Could not save your review. Please check your connection and try again.");
             }
         };
 
@@ -3957,9 +3959,11 @@
                     increment,
                     setDoc
                 } = window.firestoreDB;
-                await updateDoc(doc(window.firebaseDb, "apps", appId), {
-                    realDownloadCount: increment(1)
-                });
+                try {
+                    await updateDoc(doc(window.firebaseDb, "apps", appId), {
+                        realDownloadCount: increment(1)
+                    });
+                } catch (cErr) { console.warn("Download counter not updated (Firestore rules must allow it):", cErr && cErr.code); }
                 if (currentUser) {
                     await setDoc(doc(window.firebaseDb, "users", currentUser.uid, "downloads", appId), {
                         appId,
@@ -6945,6 +6949,24 @@ const CSS = `
 #sub-bar button.on{color:#fff;background:linear-gradient(135deg,var(--primary-color),#7c3aed);box-shadow:0 8px 20px rgba(37,99,235,.35)}
 #sub-bar button.on em{background:rgba(255,255,255,.25)}
 
+
+/* paid / premium: glowing price + animated buy button */
+@keyframes pgShine{0%{transform:translateX(-130%) skewX(-20deg)}55%,100%{transform:translateX(330%) skewX(-20deg)}}
+@keyframes pgGold{0%,100%{box-shadow:0 0 10px rgba(245,158,11,.55),0 0 22px rgba(245,158,11,.30)}50%{box-shadow:0 0 18px rgba(251,191,36,.95),0 0 40px rgba(245,158,11,.55)}}
+@keyframes pgBuy{0%,100%{box-shadow:0 6px 18px rgba(236,72,153,.40),0 0 0 0 rgba(245,158,11,.55)}50%{box-shadow:0 10px 28px rgba(139,92,246,.65),0 0 0 8px rgba(245,158,11,0)}}
+@keyframes pgText{0%,100%{text-shadow:0 0 6px rgba(251,191,36,.55)}50%{text-shadow:0 0 16px rgba(251,191,36,1),0 0 28px rgba(245,158,11,.8)}}
+@keyframes pgBg{to{background-position:200% 50%}}
+.premium-glow .price-badge{display:block;position:relative;overflow:hidden;color:#3b2300!important;font-weight:800;background:linear-gradient(120deg,#fde68a,#f59e0b,#fbbf24,#f59e0b,#fde68a)!important;background-size:200% 100%!important;border:0!important;animation:pgGold 2.2s ease-in-out infinite,pgBg 4s linear infinite}
+.premium-glow .price-badge:empty{display:none!important}
+.premium-glow .price-badge::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:pgShine 2.8s ease-in-out infinite}
+.btn-premium,.pn-buy.paid,.btn-main-action[onclick*="openPaymentGateway"]{position:relative;overflow:hidden;color:#fff!important;border:0!important;background:linear-gradient(120deg,#f59e0b,#ec4899,#8b5cf6,#f59e0b)!important;background-size:250% 100%!important;animation:pgBuy 2.4s ease-in-out infinite,pgBg 5s linear infinite;font-weight:800}
+.btn-premium::after,.pn-buy.paid::after,.btn-main-action[onclick*="openPaymentGateway"]::after{content:"";position:absolute;top:0;bottom:0;width:35%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:pgShine 3s ease-in-out infinite;pointer-events:none}
+.btn-premium:active,.pn-buy.paid:active,.btn-main-action[onclick*="openPaymentGateway"]:active{transform:scale(.97)}
+.pn-card.premium-glow .pn-pr:not(.free){color:#fbbf24;font-weight:800;animation:pgText 2s ease-in-out infinite}
+.details-price-card{position:relative;overflow:hidden;border:1.5px solid rgba(245,158,11,.7)!important;animation:pgGold 2.4s ease-in-out infinite}
+.details-price-card::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:pgShine 3.2s ease-in-out infinite;pointer-events:none}
+.details-price-current{color:#fbbf24!important;font-weight:800;animation:pgText 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.premium-glow .price-badge,.btn-premium,.pn-buy.paid,.details-price-card,.details-price-current,.pn-pr{animation:none!important}.premium-glow .price-badge::after,.btn-premium::after,.pn-buy.paid::after,.details-price-card::after{display:none}}
 `;
 const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
@@ -7163,7 +7185,7 @@ function selectCat(k, silent) {
 /* --- wrappers around existing functions --- */
 const _gu = window.getUpdateBadgeText;
 window.getUpdateBadgeText = function (a, d) { const r = _gu.apply(this, arguments); return r === 'NEW VERSION' ? '' : r; };   // no more "NEW VERSION" badge
-const glow = a => a && a.category === 'premium';       // change to: isPaidApp(a)  to glow every paid app
+const glow = a => !!a && (a.category === 'premium' || Number(a.price) > 0);   // every premium AND every paid app glows
 function afterRender() {
   $$('.app-card[data-id]').forEach(c => {
     const a = appsData.find(x => x.id === c.dataset.id); if (!a) return;
