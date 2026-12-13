@@ -7152,17 +7152,22 @@ const BUILTIN = [
   { key: 'panel', label: 'Panel', icon: 'fa-table-columns' }, { key: 'premium', label: 'Premium', icon: 'fa-crown' },
   { key: 'source', label: 'Source Code', icon: 'fa-code' }
 ];
-const ALLCAT = { key: 'all', label: 'Explore All', icon: 'fa-compass' };
-const TITLES = { all: 'Explore All', apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes' };
+const TITLES = { apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes' };
 let custom = []; try { custom = JSON.parse(LS.get('av_cats') || '[]'); } catch (e) {}
-let curCat = 'all';
-const allCats = () => BUILTIN.concat(custom);
-const labelOf = k => { if (k === 'all') return 'Explore All'; const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
+let curCat = 'apps';
+let order = []; try { order = JSON.parse(LS.get('av_order') || '[]'); } catch (e) {}
+const allCats = () => {
+  const base = BUILTIN.concat(custom), out = [];
+  order.forEach(k => { const c = base.find(x => x.key === k); if (c && !out.includes(c)) out.push(c); });
+  base.forEach(c => { if (!out.includes(c)) out.push(c); });
+  return out;
+};
+const labelOf = k => { const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
 function regLabels() { custom.forEach(c => { if (c.labelBn) M_BN.set(c.label, c.labelBn); }); }
 function buildNav() {
   const nav = $('.categories-nav'); if (!nav) return;
   nav.innerHTML = '';
-  allCats().concat([ALLCAT]).forEach(c => {
+  allCats().forEach(c => {
     const b = mk('button', 'cat-btn' + (c.key === curCat ? ' active' : ''));
     b.type = 'button'; b.dataset.category = c.key;
     b.append(mk('i', 'fa-solid ' + (c.icon || 'fa-tag')), document.createTextNode(' ' + c.label));
@@ -7394,7 +7399,7 @@ function renderSubBar(cat, searching) {
     bar = mk('div'); bar.id = 'sub-bar'; grid.parentNode.insertBefore(bar, grid);
     bar.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; subSel[curCat] = b.dataset.k; applySorting(); });
   }
-  const list = cat === 'all' ? [] : subsOf(cat);
+  const list = cat === 'apps' ? [] : subsOf(cat);   // Apps tab = every app, no sub-buttons
   if (!list.length || searching) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
   const act = curSub(cat), inCat = appsData.filter(a => a.category === cat);
   bar.style.display = '';
@@ -7406,10 +7411,10 @@ function renderSubBar(cat, searching) {
 }
 window.applySorting = function () {
   const sortVal = $('#sort-select').value;
-  const ab = $('.cat-btn.active'), category = ab ? ab.getAttribute('data-category') : 'all';
-  let f = category === 'all' ? [...appsData] : appsData.filter(a => a.category === category);
+  const ab = $('.cat-btn.active'), category = ab ? ab.getAttribute('data-category') : 'apps';
+  let f = (category === 'apps' || category === 'all') ? [...appsData] : appsData.filter(a => a.category === category);
   const q = DOM.searchInput.value.toLowerCase();
-  const list = category === 'all' ? [] : subsOf(category);
+  const list = (category === 'apps' || category === 'all') ? [] : subsOf(category);
   if (list.length && !q) { const k = curSub(category); f = f.filter(a => subKeyOf(a, list) === k); }
   if (q) f = f.filter(a => (a.title && a.title.toLowerCase().includes(q)) || (a.category && a.category.toLowerCase().includes(q)));
   if (sortVal === 'newest') f.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
@@ -7493,7 +7498,7 @@ LS.del('av_notice_closed'); try { sessionStorage.removeItem('av_notice_closed');
 onReady(() => {
   regLabels();
   buildLangUI(); buildFavUI(); buildSub(); buildVoiceUI(); voiceInit();
-  buildNav(); selectCat('all', true);                        // the store opens on "Explore All" (every app together)
+  buildNav(); selectCat('apps', true);                       // the store opens on "Apps" (which shows every app)
   setLang(guestLang());
   let tries = 0;
   (function waitFb() {
@@ -7507,9 +7512,10 @@ onReady(() => {
     const d = s.exists() ? s.data() : {};
     custom = (Array.isArray(d.items) ? d.items : []).filter(x => x && x.key && x.label)
       .map(x => ({ key: String(x.key), label: String(x.label), labelBn: x.labelBn ? String(x.labelBn) : '', icon: x.icon || 'fa-tag' }));
-    LS.set('av_cats', JSON.stringify(custom));
+    order = Array.isArray(d.order) ? d.order.map(String) : [];
+    LS.set('av_cats', JSON.stringify(custom)); LS.set('av_order', JSON.stringify(order));
     regLabels();
-    if (curCat !== 'all' && !allCats().some(c => c.key === curCat)) curCat = 'all';
+    if (!allCats().some(c => c.key === curCat)) curCat = 'apps';
     buildNav(); selectCat(curCat, true);
     if (lang === 'bn') applyAll();
   }, e => console.warn('Categories not available:', e.code));
