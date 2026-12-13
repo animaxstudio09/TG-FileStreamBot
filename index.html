@@ -6987,7 +6987,7 @@ const EN_BN = [
 ['😞 Very bad','😞 খুবই খারাপ'],['😕 Bad','😕 খারাপ'],['😐 Okay','😐 ঠিকঠাক'],['😊 Good','😊 ভালো'],['🤩 Excellent!','🤩 দারুণ!'],
 ['Translate','অনুবাদ'],['See original','মূল লেখা'],['Other language','অন্য ভাষা'],
 ['My Account','আমার অ্যাকাউন্ট'],['Not logged in','লগইন করা নেই'],['Account ready','অ্যাকাউন্ট প্রস্তুত'],['Wallet Balance','ওয়ালেট ব্যালেন্স'],['Add Money','টাকা যোগ করুন'],['Wallet history','ওয়ালেট হিস্ট্রি'],['Purchases','কেনাকাটা'],['Theme Appearance','থিম'],['Enable','চালু করুন'],['Dark Mode','ডার্ক মোড'],['Light Mode','লাইট মোড'],['Edit Profile','প্রোফাইল এডিট'],['Help & Support','হেল্প ও সাপোর্ট'],['Privacy Policy','প্রাইভেসি পলিসি'],['My Ratings','আমার রেটিং'],
-['No purchases yet.','এখনো কোনো কেনাকাটা নেই।'],['No downloaded apps yet.','এখনো কোনো অ্যাপ ডাউনলোড করা হয়নি।'],["You haven't rated any apps.",'আপনি এখনো কোনো অ্যাপে রেটিং দেননি।'],['Logout','লগআউট'],['Language','ভাষা'],['Choose your language','আপনার ভাষা বেছে নিন'],
+['No purchases yet.','এখনো কোনো কেনাকাটা নেই।'],['No downloaded apps yet.','এখনো কোনো অ্যাপ ডাউনলোড করা হয়নি।'],["You haven't rated any apps.",'আপনি এখনো কোনো অ্যাপে রেটিং দেননি।'],['Logout','লগআউট'],['Language','ভাষা'],['Voice announcements','ভয়েস ঘোষণা'],['On','চালু'],['Off','বন্ধ'],['Choose your language','আপনার ভাষা বেছে নিন'],
 ['Choose an Avatar','অবতার বেছে নিন'],['Loading avatars...','অবতার লোড হচ্ছে...'],['App logo (default)','অ্যাপ লোগো (ডিফল্ট)'],['Upload from gallery','গ্যালারি থেকে আপলোড'],['Notifications','নোটিফিকেশন'],['Loading...','লোড হচ্ছে...'],['No new notifications.','কোনো নতুন নোটিফিকেশন নেই।'],
 ['Display name','ডিসপ্লে নাম'],['Email','ইমেইল'],['Save changes','পরিবর্তন সেভ করুন'],['Keep your account details up to date.','আপনার অ্যাকাউন্টের তথ্য হালনাগাদ রাখুন।'],
 ['My Favorites','আমার ফেভারিট'],['Apps you love, saved in one place.','আপনার পছন্দের অ্যাপগুলো এক জায়গায়।'],['No favorites yet. Tap the heart on any app to save it here.','এখনো কোনো ফেভারিট নেই। যেকোনো অ্যাপে হার্ট চেপে এখানে সেভ করুন।'],['Remove from favorites','ফেভারিট থেকে সরান'],
@@ -7155,7 +7155,7 @@ const BUILTIN = [
 const ALLCAT = { key: 'all', label: 'Explore All', icon: 'fa-compass' };
 const TITLES = { all: 'Explore All', apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes' };
 let custom = []; try { custom = JSON.parse(LS.get('av_cats') || '[]'); } catch (e) {}
-let curCat = 'apps';
+let curCat = 'all';
 const allCats = () => BUILTIN.concat(custom);
 const labelOf = k => { if (k === 'all') return 'Explore All'; const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
 function regLabels() { custom.forEach(c => { if (c.labelBn) M_BN.set(c.label, c.labelBn); }); }
@@ -7428,12 +7428,72 @@ function loadSubs(d) {
   if (appsData.length) applySorting();
 }
 
+
+/* ============================ VOICE ANNOUNCEMENTS (English) ============================ */
+const voiceOn = () => LS.get('av_voice') !== '0';
+let vTapped = false, vTimer = null;
+const msOf = x => x && x.toMillis ? x.toMillis() : (typeof x === 'number' ? x : 0);
+const siteName = () => ((typeof siteBrand !== 'undefined' && siteBrand && siteBrand.siteName) || '').trim() || 'MODZ PRO';
+function say(lines) {
+  if (!('speechSynthesis' in window) || !voiceOn() || !vTapped || !lines.length) return;
+  try {
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(x => /^en[-_]/i.test(x.lang) && /google|natural|samantha|female/i.test(x.name)) || vs.find(x => /^en/i.test(x.lang));
+    lines.forEach(t => { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.98; u.pitch = 1; if (v) u.voice = v; speechSynthesis.speak(u); });
+  } catch (e) {}
+}
+function voiceSeen() { try { return JSON.parse(LS.get('av_voice_seen') || '{}'); } catch (e) { return {}; } }
+function voiceNews() {
+  const now = Date.now(), DAY = 864e5, seen = voiceSeen(), items = [];
+  appsData.forEach(a => {
+    if (!a || a.isHidden === true || (a.status && a.status !== 'published')) return;
+    const c = msOf(a.createdAt), u = msOf(a.updatedAt);
+    if (c && now - c < DAY) { const k = 'n:' + a.id; if (!seen[k]) items.push({ k, t: 'New app uploaded: ' + (a.title || 'a new app') + '.' }); }
+    else if (c && u && now - u < DAY && u - c > 3600e3) { const k = 'u:' + a.id + ':' + u; if (!seen[k]) items.push({ k, t: (a.title || 'An app') + ' was updated today.' }); }
+  });
+  return items;
+}
+function voiceCheck() {
+  if (!vTapped || !voiceOn() || !appsData.length || document.hidden) return;
+  const items = voiceNews(); if (!items.length) return;
+  const seen = voiceSeen(); items.forEach(i => { seen[i.k] = 1; });
+  const keys = Object.keys(seen); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete seen[k]);
+  LS.set('av_voice_seen', JSON.stringify(seen));
+  const lines = items.slice(0, 3).map(i => i.t);
+  if (items.length > 3) lines.push('And ' + (items.length - 3) + ' more updates. Check them out!');
+  say(lines);
+}
+function voiceStart() {
+  vTapped = true;
+  let first = true; try { first = !sessionStorage.getItem('av_voice_welcome'); sessionStorage.setItem('av_voice_welcome', '1'); } catch (e) {}
+  if (first) say(['Welcome to ' + siteName() + '! Find the latest mod apps and games right here.']);
+  setTimeout(voiceCheck, first ? 400 : 100);
+  clearInterval(vTimer); vTimer = setInterval(voiceCheck, 5000);
+}
+function voiceInit() {
+  if (!('speechSynthesis' in window)) return;
+  const go = () => { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); voiceStart(); };
+  document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);   // browsers only allow sound after a tap
+  speechSynthesis.getVoices();
+}
+function buildVoiceUI() {
+  const ps = $('#profile-view .profile-settings'); if (!ps || $('#row-voice') || !('speechSynthesis' in window)) return;
+  const row = mk('div', 'setting-row', '<span style="font-weight:500"><i class="fa-solid fa-volume-high" style="color:#06b6d4;margin-right:8px"></i> Voice announcements</span><span style="display:flex;align-items:center;gap:8px;color:var(--text-secondary);font-size:.85rem"><b id="voice-cur" style="font-weight:600"></b><i class="fa-solid fa-chevron-right" style="font-size:.9rem"></i></span>');
+  row.id = 'row-voice'; row.style.cursor = 'pointer';
+  const paint = () => { const b = $('#voice-cur'); b.textContent = voiceOn() ? 'On' : 'Off'; procNode(b); };
+  row.onclick = () => {
+    const on = !voiceOn(); LS.set('av_voice', on ? '1' : '0'); paint();
+    if (on) { vTapped = true; say(['Voice announcements are on.']); } else { try { speechSynthesis.cancel(); } catch (e) {} }
+  };
+  const lang = $('#row-lang'); ps.insertBefore(row, lang ? lang.nextSibling : null); paint(); procNode(row);
+}
+
 /* =============================== START =============================== */
 LS.del('av_notice_closed'); try { sessionStorage.removeItem('av_notice_closed'); } catch (e) {}   // notice can never stay hidden
 onReady(() => {
   regLabels();
-  buildLangUI(); buildFavUI(); buildSub();
-  buildNav(); selectCat('apps', true);                       // the store now opens on "Apps"
+  buildLangUI(); buildFavUI(); buildSub(); buildVoiceUI(); voiceInit();
+  buildNav(); selectCat('all', true);                        // the store opens on "Explore All" (every app together)
   setLang(guestLang());
   let tries = 0;
   (function waitFb() {
@@ -7449,7 +7509,7 @@ onReady(() => {
       .map(x => ({ key: String(x.key), label: String(x.label), labelBn: x.labelBn ? String(x.labelBn) : '', icon: x.icon || 'fa-tag' }));
     LS.set('av_cats', JSON.stringify(custom));
     regLabels();
-    if (curCat !== 'all' && !allCats().some(c => c.key === curCat)) curCat = 'apps';
+    if (curCat !== 'all' && !allCats().some(c => c.key === curCat)) curCat = 'all';
     buildNav(); selectCat(curCat, true);
     if (lang === 'bn') applyAll();
   }, e => console.warn('Categories not available:', e.code));
