@@ -4,6 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+    /* Apply saved/system theme BEFORE first paint (no white flash) */
+    (function(){var t='light';try{t=localStorage.getItem('theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
+    if(t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t);
+    try{if(!localStorage.getItem('theme'))localStorage.setItem('theme',t)}catch(e){}})();
+    </script>
     <title>MODZ PRO</title>
 
     <!-- Link preview (Facebook, WhatsApp, Messenger, Telegram) ও ট্যাব আইকন -->
@@ -4664,7 +4671,7 @@
             const nav = $('#av-nav');
 
             function setNav(v) {
-                nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n === (v === 'app-details' || v === 'reviews' ? 'home' : v)))
+                nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.n === (v === 'app-details' || v === 'reviews' ? 'home' : v === 'lastorders' ? 'last' : v)))
             }
             const _sv = window.switchView;
             window.switchView = function(v) {
@@ -6870,9 +6877,12 @@
     };
 })();
 </script>
+<script>
+window.addEventListener('error',function(e){try{if(!e.filename&&!e.message)return;var b=document.getElementById('av-err');if(!b){b=document.createElement('div');b.id='av-err';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#b91c1c;color:#fff;font:12px/1.4 sans-serif;padding:8px 10px;border-radius:10px;display:none';b.onclick=function(){b.style.display='none'};document.body.appendChild(b)}b.textContent='Script error: '+e.message+' (tap to hide)';b.style.display='block'}catch(x){}});
+</script>
 
 <script>
-/* ===== PATCH ===== */
+/* ===== SITE part 1 ===== */
 (function () {
 'use strict';
 const $ = (s, r) => (r || document).querySelector(s);
@@ -6987,7 +6997,7 @@ const EN_BN = [
 ['😞 Very bad','😞 খুবই খারাপ'],['😕 Bad','😕 খারাপ'],['😐 Okay','😐 ঠিকঠাক'],['😊 Good','😊 ভালো'],['🤩 Excellent!','🤩 দারুণ!'],
 ['Translate','অনুবাদ'],['See original','মূল লেখা'],['Other language','অন্য ভাষা'],
 ['My Account','আমার অ্যাকাউন্ট'],['Not logged in','লগইন করা নেই'],['Account ready','অ্যাকাউন্ট প্রস্তুত'],['Wallet Balance','ওয়ালেট ব্যালেন্স'],['Add Money','টাকা যোগ করুন'],['Wallet history','ওয়ালেট হিস্ট্রি'],['Purchases','কেনাকাটা'],['Theme Appearance','থিম'],['Enable','চালু করুন'],['Dark Mode','ডার্ক মোড'],['Light Mode','লাইট মোড'],['Edit Profile','প্রোফাইল এডিট'],['Help & Support','হেল্প ও সাপোর্ট'],['Privacy Policy','প্রাইভেসি পলিসি'],['My Ratings','আমার রেটিং'],
-['No purchases yet.','এখনো কোনো কেনাকাটা নেই।'],['No downloaded apps yet.','এখনো কোনো অ্যাপ ডাউনলোড করা হয়নি।'],["You haven't rated any apps.",'আপনি এখনো কোনো অ্যাপে রেটিং দেননি।'],['Logout','লগআউট'],['Language','ভাষা'],['Voice announcements','ভয়েস ঘোষণা'],['On','চালু'],['Off','বন্ধ'],['Choose your language','আপনার ভাষা বেছে নিন'],
+['No purchases yet.','এখনো কোনো কেনাকাটা নেই।'],['No downloaded apps yet.','এখনো কোনো অ্যাপ ডাউনলোড করা হয়নি।'],["You haven't rated any apps.",'আপনি এখনো কোনো অ্যাপে রেটিং দেননি।'],['Logout','লগআউট'],['Language','ভাষা'],['Voice announcements','ভয়েস ঘোষণা'],['Last Orders','সর্বশেষ অর্ডার'],['Completed','সম্পন্ন'],['No completed orders yet.','এখনো কোনো সম্পন্ন অর্ডার নেই।'],['Live','লাইভ'],['On','চালু'],['Off','বন্ধ'],['Choose your language','আপনার ভাষা বেছে নিন'],
 ['Choose an Avatar','অবতার বেছে নিন'],['Loading avatars...','অবতার লোড হচ্ছে...'],['App logo (default)','অ্যাপ লোগো (ডিফল্ট)'],['Upload from gallery','গ্যালারি থেকে আপলোড'],['Notifications','নোটিফিকেশন'],['Loading...','লোড হচ্ছে...'],['No new notifications.','কোনো নতুন নোটিফিকেশন নেই।'],
 ['Display name','ডিসপ্লে নাম'],['Email','ইমেইল'],['Save changes','পরিবর্তন সেভ করুন'],['Keep your account details up to date.','আপনার অ্যাকাউন্টের তথ্য হালনাগাদ রাখুন।'],
 ['My Favorites','আমার ফেভারিট'],['Apps you love, saved in one place.','আপনার পছন্দের অ্যাপগুলো এক জায়গায়।'],['No favorites yet. Tap the heart on any app to save it here.','এখনো কোনো ফেভারিট নেই। যেকোনো অ্যাপে হার্ট চেপে এখানে সেভ করুন।'],['Remove from favorites','ফেভারিট থেকে সরান'],
@@ -7152,7 +7162,7 @@ const BUILTIN = [
   { key: 'panel', label: 'Panel', icon: 'fa-table-columns' }, { key: 'premium', label: 'Premium', icon: 'fa-crown' },
   { key: 'source', label: 'Source Code', icon: 'fa-code' }
 ];
-const TITLES = { apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes' };
+const TITLES = { apps: 'Apps', games: 'Games', panel: 'Panels', premium: 'Premium Content', source: 'Source Codes', lastorders: 'Last Orders' };
 let custom = []; try { custom = JSON.parse(LS.get('av_cats') || '[]'); } catch (e) {}
 let curCat = 'apps';
 let order = []; try { order = JSON.parse(LS.get('av_order') || '[]'); } catch (e) {}
@@ -7162,7 +7172,7 @@ const allCats = () => {
   base.forEach(c => { if (!out.includes(c)) out.push(c); });
   return out;
 };
-const labelOf = k => { const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
+const labelOf = k => { if (k === 'lastorders') return 'Last Orders'; const c = allCats().find(x => x.key === k); return c ? c.label : (k || 'App'); };
 function regLabels() { custom.forEach(c => { if (c.labelBn) M_BN.set(c.label, c.labelBn); }); }
 function buildNav() {
   const nav = $('.categories-nav'); if (!nav) return;
@@ -7180,11 +7190,17 @@ function selectCat(k, silent) {
   curCat = k;
   $$('.categories-nav .cat-btn').forEach(b => b.classList.toggle('active', b.dataset.category === k));
   const gt = $('#grid-title'); gt.textContent = TITLES[k] || labelOf(k); procNode(gt);
-  $('#sort-select').style.display = (k === 'apps' || k === 'games') ? 'none' : 'block';
+  $('#sort-select').style.display = (k === 'apps' || k === 'games' || k === 'lastorders') ? 'none' : 'block';
   if (!silent) { const a = $('.categories-nav .cat-btn.active'); if (a && a.scrollIntoView) a.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
-  if (silent && !appsData.length) return;
+  if (silent && !appsData.length && k !== 'lastorders') return;
   applySorting();
-  if (!silent) showCategoryDialog(k);
+  syncLastBtn();
+  if (!silent && k !== 'lastorders') showCategoryDialog(k);
+}
+function syncLastBtn() {
+  const n = $('#av-nav'), hv = $('#home-view'); if (!n || !hv || hv.classList.contains('hidden')) return;
+  const on = curCat === 'lastorders';
+  n.querySelectorAll('button').forEach(b => { if (b.dataset.n === 'last') b.classList.toggle('on', on); else if (b.dataset.n === 'home') b.classList.toggle('on', !on); });
 }
 
 /* --- wrappers around existing functions --- */
@@ -7259,6 +7275,15 @@ function buildFavUI() {
     ha.insertBefore(h, $('#bell-wrap') || ha.firstChild);
   }
   const nav = $('#av-nav');
+  if (nav && !nav.querySelector('[data-n="last"]')) {
+    const lb = mk('button', '', '<i class="fa-solid fa-clock-rotate-left"></i>Last Orders'); lb.dataset.n = 'last';
+    const ob = nav.querySelector('[data-n="orders"]'); if (ob) ob.after(lb); else nav.appendChild(lb);
+    procNode(lb);
+  }
+  if (nav) nav.addEventListener('click', e => {
+    const lb = e.target.closest('button');
+    if (lb && lb.dataset.n === 'last') { e.stopImmediatePropagation(); e.preventDefault(); loWrap(); switchView('lastorders'); }
+  }, true);
   if (nav) nav.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b && b.dataset.n === 'fav') { e.stopImmediatePropagation(); e.preventDefault(); window.avOpenFavorites(); }
@@ -7267,6 +7292,8 @@ function buildFavUI() {
 const _sv = window.switchView;
 window.switchView = function (v) {
   _sv.apply(this, arguments);
+  if (v === 'home') setTimeout(syncLastBtn, 0);
+  if (v === 'lastorders') { renderLast(); $$('#av-nav button').forEach(b => b.classList.toggle('on', b.dataset.n === 'last')); }
   if (v === 'favorites') $$('#av-nav button').forEach(b => b.classList.toggle('on', b.dataset.n === 'fav'));
 };
 function startFavs(u) {
@@ -7425,7 +7452,87 @@ window.applySorting = function () {
   renderSubBar(category, !!q);
   renderApps(f);
 };
-window.__av = { loadSubs: d => loadSubs(d), selectCat: k => selectCat(k) };
+/* ---------------- LAST ORDERS (completed orders, live) ---------------- */
+let loData = [];
+(function () {
+  const lst = document.createElement('style');
+  lst.textContent = `
+#lastorders-view{max-width:760px;margin:0 auto;padding:6px 0 90px}
+#lastorders-view .lo-head{text-align:center;margin:8px 0 14px}
+#lastorders-view .lo-head h2{font-size:1.35rem;font-weight:800;color:var(--text-primary)}
+#lastorders-view .lo-head p{font-size:.85rem;color:var(--text-secondary);margin-top:4px}
+#lo-wrap{display:block;max-width:760px;margin:0 auto;padding:4px 2px 24px}
+#lo-wrap .lo-live{display:flex;align-items:center;justify-content:center;gap:8px;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:14px}
+#lo-wrap .lo-live i{width:8px;height:8px;border-radius:50%;background:#22d3ee;box-shadow:0 0 0 0 rgba(34,211,238,.7);animation:loPing 1.6s infinite}
+@keyframes loPing{70%{box-shadow:0 0 0 9px rgba(34,211,238,0)}100%{box-shadow:0 0 0 0 rgba(34,211,238,0)}}
+.lo-card{position:relative;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;margin-bottom:12px;border-radius:20px;overflow:hidden;background:var(--surface-color,#fff);border:1px solid var(--border-color,#e5e7eb);box-shadow:0 6px 18px rgba(2,6,23,.08);animation:loIn .55s cubic-bezier(.2,.8,.2,1) both}
+.lo-card::before{content:"";position:absolute;left:0;top:14%;bottom:14%;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(#22d3ee,#8b5cf6)}
+.lo-card::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 100% 50%,rgba(34,211,238,.12),transparent 70%);pointer-events:none}
+@keyframes loIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+.lo-av{position:relative;flex:0 0 46px;width:46px;height:46px;border-radius:50%;padding:3px;background:conic-gradient(from 0deg,#22d3ee,#8b5cf6,#22d3ee);animation:loSpin 6s linear infinite}
+@keyframes loSpin{to{transform:rotate(360deg)}}
+.lo-av>*{animation:loSpin 6s linear infinite reverse}
+.lo-av img,.lo-av b{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;object-fit:cover;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:1.05rem;font-weight:800;border:2px solid var(--surface-color,#fff)}
+.lo-mid{flex:1;min-width:0}
+.lo-name{font-weight:800;font-size:.95rem;color:var(--text-primary,#111827);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lo-sub{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:3px;font-size:.74rem;white-space:nowrap;color:var(--text-secondary,#6b7280)}
+.lo-sub>span{flex:0 0 auto;white-space:nowrap}
+.lo-sub>span:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lo-amt{font-weight:800;color:#22d3ee;text-shadow:0 0 8px rgba(34,211,238,.9),0 0 18px rgba(34,211,238,.55);animation:loGlow 2.2s ease-in-out infinite}
+[data-theme="light"] .lo-amt,:root:not([data-theme="dark"]) .lo-amt{color:#0891b2;text-shadow:0 0 8px rgba(8,145,178,.55),0 0 16px rgba(34,211,238,.45)}
+@keyframes loGlow{50%{text-shadow:0 0 14px rgba(34,211,238,1),0 0 30px rgba(139,92,246,.7);transform:scale(1.06)}}
+.lo-amt{display:inline-block;transform-origin:left center;white-space:nowrap;font-size:.8rem}
+.lo-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;white-space:nowrap;font-weight:700;font-size:.72rem;color:#fff;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 14px rgba(16,185,129,.35)}
+.lo-empty{text-align:center;padding:40px 10px;color:var(--text-secondary,#6b7280)}
+@media (max-width:380px){.lo-pill{padding:6px 9px;font-size:.68rem}.lo-av{flex-basis:42px;width:42px;height:42px}.lo-name{font-size:.9rem}.lo-sub{font-size:.7rem}}
+@media (prefers-reduced-motion:reduce){.lo-card,.lo-av,.lo-av>*,.lo-amt,.lo-live i{animation:none}}`;
+  document.head.appendChild(lst);
+})();
+const BN_D = '০১২৩৪৫৬৭৮৯';
+const num = n => lang === 'bn' ? String(n).replace(/\d/g, d => BN_D[d]) : String(n);
+function loAgo(ms) {
+  const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  if (m < 1) return lang === 'bn' ? 'এইমাত্র' : 'Just now';
+  if (m < 60) return lang === 'bn' ? num(m) + ' মিনিট আগে' : m + (m === 1 ? ' minute ago' : ' minutes ago');
+  const h = Math.floor(m / 60);
+  if (h < 24) return lang === 'bn' ? num(h) + ' ঘন্টা আগে' : h + (h === 1 ? ' hour ago' : ' hours ago');
+  const d = Math.floor(h / 24);
+  return lang === 'bn' ? num(d) + ' দিন আগে' : d + (d === 1 ? ' day ago' : ' days ago');
+}
+function loWrap() {
+  let w = $('#lo-wrap'); if (w) return w;
+  let sec = $('#lastorders-view');
+  if (!sec) {
+    const main = $('#main-content'); if (!main) return null;
+    sec = mk('section', 'view hidden', '<div class="lo-head"><h2>Last Orders</h2><p>Recently completed orders, live.</p></div>');
+    sec.id = 'lastorders-view'; main.appendChild(sec);
+    if (typeof procNode === 'function') procNode(sec);
+  }
+  w = mk('div'); w.id = 'lo-wrap'; sec.appendChild(w); return w;
+}
+function renderLast() {
+  const w = loWrap(); if (!w) return;
+  const rows = loData.filter(o => !o.hidden && o.ms).sort((a, b) => b.ms - a.ms).slice(0, 30);
+  w.innerHTML = `<div class="lo-live"><i></i> ${lang === 'bn' ? 'লাইভ' : 'Live'}</div>` + (rows.length ? rows.map(o => {
+    const nm = String(o.name || 'User'), ini = (nm.trim()[0] || 'U').toUpperCase();
+    const av = o.photoUrl ? `<img src="${escA(o.photoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<b>${escA(ini)}</b>'">` : `<b>${escA(ini)}</b>`;
+    return `<div class="lo-card"><div class="lo-av">${av}</div><div class="lo-mid"><div class="lo-name">${escA(nm)}</div><div class="lo-sub"><span>${loAgo(o.ms)}</span><span>·</span><span class="lo-amt">${num(o.amount)} ৳</span></div></div><div class="lo-pill"><i class="fa-solid fa-circle-check"></i> ${lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</div></div>`;
+  }).join('') : `<div class="lo-empty">${lang === 'bn' ? 'এখনো কোনো সম্পন্ন অর্ডার নেই।' : 'No completed orders yet.'}</div>`);
+}
+setInterval(() => { renderLast(); }, 30000);
+const _applyBase = window.applySorting;
+window.applySorting = function () {
+  const grid = $('#app-grid'), w = loWrap();
+  if (curCat === 'lastorders') {
+    if (grid) grid.style.display = 'none'; if (w) w.style.display = 'block';
+    const sb = $('#sub-bar'); if (sb) { sb.style.display = 'none'; }
+    renderLast(); return;
+  }
+  if (grid) grid.style.display = ''; if (w) w.style.display = 'none';
+  return _applyBase.apply(this, arguments);
+};
+loWrap();
+window.__av = { setLast: d => { loData = d; renderLast(); }, loadSubs: d => loadSubs(d), selectCat: k => selectCat(k) };
 function loadSubs(d) {
   const m = d && d.map && typeof d.map === 'object' ? d.map : null;
   if (m) Object.keys(m).forEach(k => { m[k] = (Array.isArray(m[k]) ? m[k] : []).filter(s => s && s.key && s.label).map(s => ({ key: String(s.key), label: String(s.label), labelBn: s.labelBn ? String(s.labelBn) : '' })); });
@@ -7507,6 +7614,13 @@ onReady(() => {
       return;
     }
   const { doc, onSnapshot, getDoc } = window.firestoreDB;
+  try {
+    const { collection } = window.firestoreDB;
+    onSnapshot(collection(window.firebaseDb, 'lastOrders'), snap => {
+      loData = []; snap.forEach(d => { const x = d.data() || {}; const t = x.at; const ms = t && t.toMillis ? t.toMillis() : Number(t) || 0; loData.push({ id: d.id, name: x.name, photoUrl: x.photoUrl, amount: x.amount, hidden: !!x.hidden, ms }); });
+      renderLast();
+    }, e => console.warn('Last orders not available:', e.code));
+  } catch (e) {}
   onSnapshot(doc(window.firebaseDb, 'settings', 'subcats'), s => loadSubs(s.exists() ? s.data() : null), e => console.warn('Category buttons not available:', e.code));
   onSnapshot(doc(window.firebaseDb, 'settings', 'categories'), s => {
     const d = s.exists() ? s.data() : {};
@@ -7515,7 +7629,7 @@ onReady(() => {
     order = Array.isArray(d.order) ? d.order.map(String) : [];
     LS.set('av_cats', JSON.stringify(custom)); LS.set('av_order', JSON.stringify(order));
     regLabels();
-    if (!allCats().some(c => c.key === curCat)) curCat = 'apps';
+    if (curCat !== 'lastorders' && !allCats().some(c => c.key === curCat)) curCat = 'apps';
     buildNav(); selectCat(curCat, true);
     if (lang === 'bn') applyAll();
   }, e => console.warn('Categories not available:', e.code));
@@ -7532,8 +7646,51 @@ onReady(() => {
   })();
 });
 })();
-
 </script>
+
+<style id="mp-contrast-fix">
+:root{color-scheme:light}
+html[data-theme="dark"]{color-scheme:dark}
+body{color:var(--text-primary)}
+/* profile: every label readable in light AND dark */
+#profile-view .setting-row>span:first-child{color:var(--text-primary)!important}
+#profile-view .setting-row>span:first-child i:first-child{color:inherit}
+#profile-view .setting-row .fa-chevron-right{color:var(--text-secondary)!important}
+#profile-view .history-item h4,#profile-view .history-item-left h4{color:var(--text-primary)!important}
+#profile-view .history-item p{color:var(--text-secondary)!important}
+#profile-view .profile-tab-btn{color:var(--text-secondary)}
+#profile-view .profile-tab-btn.active{color:var(--primary-color)}
+#profile-view .setting-row button,#profile-view .btn-install{color:#fff}
+#av-nav button{color:var(--text-secondary)}
+#av-nav button.on{color:var(--primary-color)}
+
+/* ===== MODZ PRO: readability + true dark mode ===== */
+html{background:var(--bg-color);color:var(--text-primary)}
+body{background:var(--bg-color);color:var(--text-primary)}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea,html[data-theme="dark"] select{color:var(--text-primary);background-color:var(--bg-color);border-color:var(--border-color)}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:var(--text-secondary);opacity:1}
+/* details page: names always clear */
+#details-container .details-header{background:linear-gradient(135deg,var(--surface-color),var(--bg-color))!important;border:1px solid var(--border-color)}
+.dh-bg{opacity:.12!important}
+#details-container .details-info{position:relative;z-index:2}
+#details-container .details-title{color:var(--text-primary)!important;-webkit-text-fill-color:var(--text-primary)!important;text-shadow:none!important;opacity:1!important}
+#details-container .details-dev{color:var(--primary-color)!important;-webkit-text-fill-color:var(--primary-color)!important;opacity:1!important}
+#details-container .stat-item{background:var(--surface-color)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#details-container .stat-value{color:var(--text-primary)!important;-webkit-text-fill-color:var(--text-primary)!important;opacity:1!important}
+#details-container .stat-value i{color:#f59e0b}
+#details-container .stat-label{color:var(--text-secondary)!important;opacity:1!important}
+#details-container .details-price-card{background:var(--surface-color)!important}
+#details-container h1,#details-container h2,#details-container h3,#details-container h4{color:var(--text-primary)}
+#details-container p{color:var(--text-secondary)}
+/* cards / lists: titles readable everywhere */
+.app-title,.app-card h3,.app-card h4,.card-title,.pn-title,.history-item h4,.setting-row span{color:var(--text-primary)}
+.app-dev,.app-card p,.card-sub{color:var(--text-secondary)}
+/* dark mode: no leftover light surfaces */
+html[data-theme="dark"] .discount-pill{background:rgba(16,185,129,.18);color:#6ee7b7}
+html[data-theme="dark"] #pay-proceed-btn{background:var(--primary-color)!important;color:#fff!important}
+html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
+</style>
+
 </body>
 
 </html>
