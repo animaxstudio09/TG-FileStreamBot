@@ -7853,6 +7853,7 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
     function detailsSlots() {
         var c = document.getElementById('details-container');
         if (!c || c.querySelector('.ad-slot') || !c.querySelector('.details-header')) return;
+        if (paidApp(detailsApp())) { clearSocial(); return; }          // premium app → no ads at all
         mkSlot('details-top', c.querySelector('.details-header'), 'after');
         var about = c.querySelector('.app-description');
         if (about) mkSlot('details-mid', about, 'after');
@@ -7864,8 +7865,26 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
     /* =====================================================================
        2) SOCIAL BAR + POPUNDER — shown by the minute-timer set in admin
        ===================================================================== */
+    /* which app is open on the app page, and is it a premium / paid one? (paid apps never get any ad) */
+    function detailsApp() {
+        try {
+            var c = document.getElementById('details-container'); if (!c || typeof appsData === 'undefined') return null;
+            var els = c.querySelectorAll('[onclick]');
+            for (var i = 0; i < els.length; i++) {
+                var m = /\(\s*'([^']+)'\s*\)/.exec(els[i].getAttribute('onclick') || '');
+                if (m) { var a = appsData.find(function (x) { return x.id === m[1]; }); if (a) return a; }
+            }
+        } catch (e) {}
+        return null;
+    }
+    function paidApp(a) { try { return !!a && typeof isPaidApp === 'function' && isPaidApp(a); } catch (e) { return false; } }
+    function onPaidPage() {
+        var d = document.getElementById('app-details-view');
+        return !!(d && !d.classList.contains('hidden') && paidApp(detailsApp()));
+    }
     function eligible() {
         if (document.visibilityState !== 'visible') return false;
+        if (onPaidPage()) return false;
         var h = document.getElementById('home-view'), d = document.getElementById('app-details-view');
         var onPage = (h && !h.classList.contains('hidden')) || (d && !d.classList.contains('hidden'));
         if (!onPage) return false;                       // never on login / payment / profile pages
@@ -7880,8 +7899,9 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
         document.body.appendChild(s); return s;
     }
     var socNodes = [];
+    function clearSocial() { socNodes.forEach(function (n) { try { n.remove(); } catch (e) {} }); socNodes = []; }
     function runSocial(src) {
-        socNodes.forEach(function (n) { try { n.remove(); } catch (e) {} }); socNodes = [];
+        clearSocial();
         var before = new Set(Array.prototype.slice.call(document.body.children));
         var s = inject(src, 'social');
         setTimeout(function () {                        // remember what the bar added so the next round starts clean
@@ -7912,7 +7932,7 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
         if (!cfg || !cfg.master || !cfg.smart.enabled || !cfg.smart.url || !appId) return;
         try {
             var app = (typeof appsData !== 'undefined' && appsData.find) ? appsData.find(function (a) { return a.id === appId; }) : null;
-            if (cfg.smart.skipPaid && app && typeof isPaidApp === 'function' && isPaidApp(app)) return;
+            if (paidApp(app)) return;                    // premium / paid apps: never
         } catch (e) {}
         var seen = seenMap();
         if ((seen[appId] || 0) >= cfg.smart.maxPerApp) return;
