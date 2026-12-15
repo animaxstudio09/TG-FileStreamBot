@@ -7811,7 +7811,12 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
             var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '300px' });
             io.observe(box);
         } else { load(); }
-        if ('ResizeObserver' in window) { new ResizeObserver(scale).observe(document.documentElement); } else { window.addEventListener('resize', scale); }
+        var raf = 0, seen = false;                       // re-fit only when the screen size changes (no ResizeObserver → no loop warning)
+        function onResize() {
+            if (box.isConnected) seen = true; else { if (seen) window.removeEventListener('resize', onResize); return; }
+            cancelAnimationFrame(raf); raf = requestAnimationFrame(scale);
+        }
+        window.addEventListener('resize', onResize);
         return box;
     }
 
