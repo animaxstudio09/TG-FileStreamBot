@@ -445,6 +445,51 @@
             letter-spacing: 0.5px;
         }
 
+        .offer-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            display: none;
+            z-index: 11;
+            color: #fff;
+            background: linear-gradient(135deg, #ef4444, #be123c);
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            line-height: 1.3;
+            box-shadow: 0 4px 10px rgba(190, 18, 60, 0.35);
+            pointer-events: none;
+        }
+        .price-badge .pb-old {
+            display: block;
+            font-size: 0.6rem;
+            font-weight: 600;
+            text-decoration: line-through;
+            opacity: 0.75;
+            line-height: 1.1;
+        }
+        .pn-off {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 5;
+            color: #fff;
+            background: linear-gradient(135deg, #ef4444, #be123c);
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 0.62rem;
+            font-weight: 800;
+            box-shadow: 0 4px 10px rgba(190, 18, 60, 0.35);
+        }
+        .pn-pr-wrap { display: flex; flex-direction: column; line-height: 1.15; }
+        .pn-pr-old { font-size: .68rem; font-weight: 600; color: var(--text-secondary); text-decoration: line-through; }
+        .details-offer-tag {
+            display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px;
+            color: #fff; background: linear-gradient(135deg, #ef4444, #be123c); font-size: 0.72rem; font-weight: 800;
+        }
+
         .version-badge {
             position: absolute;
             top: 10px;
@@ -2359,6 +2404,7 @@ window.claimTrx=async function(raw){
             <!-- Price Badge Element (Hidden initially) -->
             <div class="price-badge"></div>
             <div class="version-badge"></div>
+            <div class="offer-badge"></div>
             <div class="app-icon placeholder-icon">
                 <i class="fa-solid fa-image"></i>
             </div>
@@ -2488,16 +2534,44 @@ window.claimTrx=async function(raw){
             return app?.category === 'premium' || Number(app?.price) > 0;
         }
 
+        // Offer price set from the admin panel (offerPrice < price, optional end time in promotionEndsAt)
+        function esc2(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        function getOfferInfo(app) {
+            const list = Math.max(0, Number(app?.price) || 0);
+            const offer = Math.max(0, Number(app?.offerPrice) || 0);
+            let active = list > 0 && offer > 0 && offer < list;
+            if (active && app?.promotionEndsAt) {
+                const end = new Date(app.promotionEndsAt).getTime();
+                if (end && end < Date.now()) active = false;
+            }
+            return {
+                active, list, offer: active ? offer : 0,
+                percent: active ? Math.round((1 - offer / list) * 100) : 0,
+                label: (app?.promotionLabel || '').trim() || 'OFFER'
+            };
+        }
+        function effectivePrice(app) {
+            const o = getOfferInfo(app);
+            return o.active ? o.offer : (Number(app?.price) || 0);
+        }
+
         function getAppPricing(app, purchaseState = currentAppPurchaseState) {
-            const originalPrice = Math.max(0, Number(app?.price || (app?.category === 'premium' ? 150 : 0)));
+            const offerInfo = getOfferInfo(app);
+            const listPrice = Math.max(0, Number(app?.price || (app?.category === 'premium' ? 150 : 0)));
+            const originalPrice = offerInfo.active ? offerInfo.offer : listPrice;
             const discountApplied = isPaidApp(app) &&
                 Boolean(purchaseState?.hasPreviousPurchase) &&
                 !Boolean(purchaseState?.hasCurrentPurchase);
             const discountAmount = discountApplied ? Math.round(originalPrice * 0.20) : 0;
+            const finalPrice = Math.max(0, originalPrice - discountAmount);
             return {
                 originalPrice,
+                listPrice,
+                offerActive: offerInfo.active,
+                offerLabel: offerInfo.label,
+                totalPercent: listPrice > 0 && finalPrice < listPrice ? Math.round((1 - finalPrice / listPrice) * 100) : 0,
                 discountAmount,
-                finalPrice: Math.max(0, originalPrice - discountAmount),
+                finalPrice,
                 discountApplied
             };
         }
@@ -2661,8 +2735,8 @@ window.claimTrx=async function(raw){
             if (sortVal === 'newest') filtered.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
             else if (sortVal === 'popular') filtered.sort((a, b) => (b.realDownloadCount || 0) - (a.realDownloadCount || 0));
             else if (sortVal === 'rating') filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-            else if (sortVal === 'price_asc') filtered.sort((a, b) => (a.price || 0) - (b.price || 0));
-            else if (sortVal === 'price_desc') filtered.sort((a, b) => (b.price || 0) - (a.price || 0));
+            else if (sortVal === 'price_asc') filtered.sort((a, b) => effectivePrice(a) - effectivePrice(b));
+            else if (sortVal === 'price_desc') filtered.sort((a, b) => effectivePrice(b) - effectivePrice(a));
 
             renderApps(filtered);
         };
@@ -2679,15 +2753,16 @@ window.claimTrx=async function(raw){
                 <button class="${panelSub === 'root' ? 'on' : ''}" onclick="setPanelSub('root')">ROOT <em>${cnt('root')}</em></button></div>`;
             if (!data.length) html += `<div class="pn-empty"><i class="fa-solid fa-box-open" style="font-size:2rem;opacity:.5;"></i><p style="margin-top:10px;">No ${panelSub === 'root' ? 'root' : 'non-root'} panels yet.</p></div>`;
             data.forEach(app => {
-                const id = q(app.id), price = Number(app.price) > 0;
+                const id = q(app.id), price = Number(app.price) > 0, off = getOfferInfo(app);
                 const vurl = /^https?:\/\//i.test(app.videoUrl || '') ? q(app.videoUrl) : '';
                 html += `<div class="pn-card" onclick="openAppDetails({getAttribute:()=>'${id}'})">
                     <div class="pn-img">
+                        ${off.active ? `<span class="pn-off" title="${q(off.label)}">-${off.percent}%</span>` : ''}
                         <img src="${q(app.iconUrl || '')}" alt="" loading="lazy">
                     </div>
                     <div class="pn-body">
                         <div class="pn-name">${q(app.title || 'Panel')}</div>
-                        <div class="pn-row"><span class="pn-pr ${price ? '' : 'free'}">${price ? '৳' + q(app.price) : 'Free'}</span><span class="pn-meta"><i class="fa-solid fa-star"></i> ${app.rating ? parseFloat(app.rating).toFixed(1) : '0.0'} · ${(Number(app.realDownloadCount) || 0).toLocaleString()} ↓</span></div>
+                        <div class="pn-row">${off.active ? `<span class="pn-pr-wrap"><span class="pn-pr-old">৳${off.list}</span><span class="pn-pr">৳${off.offer}</span></span>` : `<span class="pn-pr ${price ? '' : 'free'}">${price ? '৳' + q(app.price) : 'Free'}</span>`}<span class="pn-meta"><i class="fa-solid fa-star"></i> ${app.rating ? parseFloat(app.rating).toFixed(1) : '0.0'} · ${(Number(app.realDownloadCount) || 0).toLocaleString()} ↓</span></div>
                         <div class="pn-actions">
                             ${vurl ? `<a class="pn-play" href="${vurl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${q(app.videoButtonText || 'Watch video')}"><i class="fa-solid fa-play"></i></a>` : ''}
                             <button class="pn-buy ${price ? 'paid' : ''}" onclick="event.stopPropagation();${price ? `openPaymentGateway('${id}')` : `openAppDetails({getAttribute:()=>'${id}'})`}">${price ? '<i class="fa-solid fa-cart-shopping"></i> Buy now' : '<i class="fa-solid fa-download"></i> Get it'}</button>
@@ -2755,7 +2830,17 @@ window.claimTrx=async function(raw){
                     if (versionBadgeText !== 'UPDATE') btn.textContent = app.category === 'premium' ? 'Premium' : 'Buy';
 
                     if (app.price && parseInt(app.price) > 0) {
-                        priceBadge.textContent = `৳${app.price}`;
+                        const off = getOfferInfo(app);
+                        if (off.active) {
+                            priceBadge.innerHTML = `<span class="pb-old">৳${off.list}</span>৳${off.offer}`;
+                            const ob = clone.querySelector('.offer-badge');
+                            ob.textContent = `-${off.percent}%`;
+                            ob.title = off.label;
+                            ob.style.display = 'block';
+                            if (versionBadgeText) ob.style.top = '36px';
+                        } else {
+                            priceBadge.textContent = `৳${app.price}`;
+                        }
                         priceBadge.style.display = 'block';
                     }
                 } else if (app.category === 'source') {
@@ -3233,9 +3318,10 @@ window.claimTrx=async function(raw){
             let reviewsHtml = `<div class="screenshots-section" style="margin-top: 40px;" id="app-reviews-section"><h3>User Reviews</h3><p style="color:var(--text-secondary);">Loading reviews...</p></div>`;
             const priceHTML = isPaidApp(app) ?
                 `<div class="details-price-card">
-                    <span class="details-price-label">${pricing.discountApplied ? 'Your update price' : 'One-time price'}</span>
+                    <span class="details-price-label">${pricing.discountApplied ? 'Your update price' : (pricing.offerActive ? esc2(pricing.offerLabel) : 'One-time price')}</span>
                     <span class="details-price-current">৳${pricing.finalPrice}</span>
-                    ${pricing.discountApplied ? `<span class="details-price-old">৳${pricing.originalPrice}</span><span class="discount-pill"><i class="fa-solid fa-tag"></i> 20% OFF</span>` : ''}
+                    ${(pricing.offerActive || pricing.discountApplied) ? `<span class="details-price-old">৳${pricing.listPrice}</span>` : ''}
+                    ${pricing.offerActive ? `<span class="details-offer-tag"><i class="fa-solid fa-fire"></i> -${pricing.totalPercent}% OFF</span>` : (pricing.discountApplied ? `<span class="discount-pill"><i class="fa-solid fa-tag"></i> 20% OFF</span>` : '')}
                 </div>` :
                 '';
 
@@ -3364,13 +3450,19 @@ window.claimTrx=async function(raw){
             document.getElementById('pay-amount').innerText = `৳ ${pricing.finalPrice}`;
             const originalAmount = document.getElementById('pay-amount-original');
             const discountNote = document.getElementById('pay-discount-note');
-            if (pricing.discountApplied) {
-                originalAmount.innerText = `৳ ${pricing.originalPrice}`;
+            if (pricing.discountApplied || pricing.offerActive) {
+                originalAmount.innerText = `৳ ${pricing.listPrice}`;
                 originalAmount.style.display = 'inline';
-                discountNote.innerText = `20% previous-buyer discount applied — you save ৳${pricing.discountAmount}`;
-                discountNote.style.display = 'block';
             } else {
                 originalAmount.style.display = 'none';
+            }
+            if (pricing.discountApplied) {
+                discountNote.innerText = `20% previous-buyer discount applied — you save ৳${pricing.discountAmount}`;
+                discountNote.style.display = 'block';
+            } else if (pricing.offerActive) {
+                discountNote.innerText = `${pricing.offerLabel}: -${pricing.totalPercent}% OFF`;
+                discountNote.style.display = 'block';
+            } else {
                 discountNote.style.display = 'none';
             }
             document.getElementById('sender-number-field').value = "";
@@ -6906,7 +6998,8 @@ window.claimTrx=async function(raw){
 })();
 </script>
 <script>
-window.addEventListener('error',function(e){try{if(!e.filename&&!e.message)return;var b=document.getElementById('av-err');if(!b){b=document.createElement('div');b.id='av-err';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#b91c1c;color:#fff;font:12px/1.4 sans-serif;padding:8px 10px;border-radius:10px;display:none';b.onclick=function(){b.style.display='none'};document.body.appendChild(b)}b.textContent='Script error: '+e.message+' (tap to hide)';b.style.display='block'}catch(x){}});
+(function(){function fbWarn(){try{if(window.__fbWarned||window.firestoreDB)return;window.__fbWarned=1;var w=document.createElement('div');w.id='av-fb';w.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#1e293b;color:#fff;font:13px/1.5 sans-serif;padding:10px 12px;border-radius:12px;border:1px solid #334155;box-shadow:0 8px 24px rgba(0,0,0,.4)';w.innerHTML='\u26A0\uFE0F \u09A1\u09BE\u099F\u09BE\u09AC\u09C7\u099C (Firebase) \u09B2\u09CB\u09A1 \u09B9\u09AF\u09BC\u09A8\u09BF\u0964 \u0987\u09A8\u09CD\u099F\u09BE\u09B0\u09A8\u09C7\u099F \u099A\u09C7\u0995 \u0995\u09B0\u09C7 Chrome/\u09AC\u09CD\u09B0\u09BE\u0989\u099C\u09BE\u09B0\u09C7 \u09AB\u09BE\u0987\u09B2\u099F\u09BF \u0996\u09C1\u09B2\u09C1\u09A8\u0964<br><span style="opacity:.6;font-size:11px">Database could not load. Check internet and open in a browser. (tap to hide)</span>';w.onclick=function(){w.remove()};document.body.appendChild(w)}catch(x){}}window.__fbWarnNow=fbWarn;window.addEventListener('load',function(){setTimeout(fbWarn,4000)})})();
+window.addEventListener('error',function(e){try{if(!e.filename&&!e.message)return;if(!window.firestoreDB&&/firestoreDB|authProviders|firebaseAuth|firebaseDb|destructur|fs\(/i.test(String(e.message))){if(e.preventDefault)e.preventDefault();window.__fbWarnNow&&window.__fbWarnNow();return}var b=document.getElementById('av-err');if(!b){b=document.createElement('div');b.id='av-err';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#b91c1c;color:#fff;font:12px/1.4 sans-serif;padding:8px 10px;border-radius:10px;display:none';b.onclick=function(){b.style.display='none'};document.body.appendChild(b)}b.textContent='Script error: '+e.message+' (tap to hide)';b.style.display='block'}catch(x){}});
 </script>
 
 <script>
@@ -7475,8 +7568,8 @@ window.applySorting = function () {
   if (sortVal === 'newest') f.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
   else if (sortVal === 'popular') f.sort((a, b) => (b.realDownloadCount || 0) - (a.realDownloadCount || 0));
   else if (sortVal === 'rating') f.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  else if (sortVal === 'price_asc') f.sort((a, b) => (a.price || 0) - (b.price || 0));
-  else if (sortVal === 'price_desc') f.sort((a, b) => (b.price || 0) - (a.price || 0));
+  else if (sortVal === 'price_asc') f.sort((a, b) => effectivePrice(a) - effectivePrice(b));
+  else if (sortVal === 'price_desc') f.sort((a, b) => effectivePrice(b) - effectivePrice(a));
   renderSubBar(category, !!q);
   renderApps(f);
 };
