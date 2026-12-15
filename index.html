@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
@@ -7,9 +7,9 @@
     <meta name="color-scheme" content="light dark">
     <script>
     /* Apply saved/system theme BEFORE first paint (no white flash) */
-    (function(){var t='light';try{t=localStorage.getItem('theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
-    if(t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t);
-    try{if(!localStorage.getItem('theme'))localStorage.setItem('theme',t)}catch(e){}})();
+    /* DARK is the default. Light is used only if the visitor pressed the sun/moon button himself (saved as themeUser). */
+    (function(){var t='dark';try{t=localStorage.getItem('themeUser')||'dark'}catch(e){}
+    if(t!=='light')t='dark';document.documentElement.setAttribute('data-theme',t)})();
     </script>
     <title>MODZ PRO</title>
 
@@ -152,6 +152,7 @@
             --text-primary: #111827;
             --text-secondary: #6b7280;
             --primary-color: #2563eb;
+            --primary-text: #2563eb;
             --primary-hover: #1d4ed8;
             --premium-color: #10b981;
             --border-color: #e5e7eb;
@@ -168,8 +169,9 @@
             --surface-color: #1e293b;
             --text-primary: #f8fafc;
             --text-secondary: #94a3b8;
-            --primary-color: #3b82f6;
-            --primary-hover: #60a5fa;
+            --primary-color: #2563eb;
+            --primary-text: #93c5fd;
+            --primary-hover: #1d4ed8;
             --border-color: #334155;
             --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
             --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.5);
@@ -208,7 +210,7 @@
         .logo {
             font-size: 1.5rem;
             font-weight: 700;
-            color: var(--primary-color);
+            color: var(--primary-text);
             cursor: pointer;
             display: flex;
             align-items: center;
@@ -258,7 +260,7 @@
         }
 
         .header-actions i:hover {
-            color: var(--primary-color);
+            color: var(--primary-text);
             background: var(--bg-color);
         }
 
@@ -515,7 +517,7 @@
             align-items: center;
             justify-content: center;
             font-size: 2rem;
-            color: var(--primary-color);
+            color: var(--primary-text);
             margin-bottom: 15px;
             box-shadow: var(--shadow-md);
             object-fit: cover;
@@ -553,7 +555,7 @@
         /* --- Buttons --- */
         .btn-install {
             background: var(--bg-color);
-            color: var(--primary-color);
+            color: var(--primary-text);
             border: none;
             padding: 8px 24px;
             border-radius: 20px;
@@ -637,7 +639,7 @@
             align-items: center;
             justify-content: center;
             font-size: 4rem;
-            color: var(--primary-color);
+            color: var(--primary-text);
             box-shadow: var(--shadow-lg);
             object-fit: cover;
             flex-shrink: 0;
@@ -658,7 +660,7 @@
         }
 
         .details-dev {
-            color: var(--primary-color);
+            color: var(--primary-text);
             font-weight: 500;
             margin-bottom: 15px;
             font-size: 1.1rem;
@@ -681,7 +683,7 @@
             padding: 5px 9px;
             border-radius: 999px;
             background: rgba(37, 99, 235, 0.1);
-            color: var(--primary-color);
+            color: var(--primary-text);
         }
 
         .details-kicker .update-kicker {
@@ -1044,7 +1046,7 @@
 
         .review-action-btn:hover {
             background: rgba(37, 99, 235, 0.1);
-            color: var(--primary-color);
+            color: var(--primary-text);
         }
 
         .review-action-btn.delete:hover {
@@ -1205,7 +1207,7 @@
         }
 
         .profile-tab-btn.active {
-            color: var(--primary-color);
+            color: var(--primary-text);
             border-bottom: 2px solid var(--primary-color);
         }
 
@@ -1294,7 +1296,7 @@
 
         .profile-quick-action i {
             display: block;
-            color: var(--primary-color);
+            color: var(--primary-text);
             font-size: 1.1rem;
             margin-bottom: 6px;
         }
@@ -1359,7 +1361,7 @@
         }
 
         .download-cta i {
-            color: var(--primary-color);
+            color: var(--primary-text);
             font-size: 1.1rem;
         }
 
@@ -1969,7 +1971,7 @@
         .mo-empty i { font-size: 2.2rem; opacity: .45; display: block; margin-bottom: 12px; }
         .mo-card { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 18px; padding: 14px; box-shadow: var(--shadow-sm); }
         .mo-top { display: flex; gap: 12px; align-items: center; }
-        .mo-ic { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: 0 0 auto; background: var(--bg-color); display: flex; align-items: center; justify-content: center; color: var(--primary-color); font-size: 1.3rem; }
+        .mo-ic { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: 0 0 auto; background: var(--bg-color); display: flex; align-items: center; justify-content: center; color: var(--primary-text); font-size: 1.3rem; }
         .mo-info { flex: 1; min-width: 0; }
         .mo-info h4 { font-size: 1rem; overflow-wrap: anywhere; }
         .mo-info p { font-size: .8rem; color: var(--text-secondary); margin-top: 3px; }
@@ -1991,15 +1993,15 @@
 
         /* ----- ratings: reply + see-all ----- */
         .review-reply { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--primary-color); border-radius: 0 10px 10px 0; background: var(--bg-color); }
-        .review-reply .rr-head { font-size: .76rem; font-weight: 800; color: var(--primary-color); display: flex; gap: 6px; align-items: center; }
+        .review-reply .rr-head { font-size: .76rem; font-weight: 800; color: var(--primary-text); display: flex; gap: 6px; align-items: center; }
         .review-reply .rr-text { margin-top: 4px; font-size: .9rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); }
         .rv-more {
-            width: 100%; margin-top: 4px; border: 1.5px solid var(--border-color); background: var(--surface-color); color: var(--primary-color);
+            width: 100%; margin-top: 4px; border: 1.5px solid var(--border-color); background: var(--surface-color); color: var(--primary-text);
             font-weight: 800; font-size: .95rem; padding: 13px; border-radius: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
         }
         .rv-more:hover { border-color: var(--primary-color); }
         .rvp-head { display: flex; gap: 14px; align-items: center; margin: 6px 0 18px; }
-        .rvp-head img, .rvp-head .rvp-ic { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background: var(--surface-color); display: flex; align-items: center; justify-content: center; color: var(--primary-color); }
+        .rvp-head img, .rvp-head .rvp-ic { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background: var(--surface-color); display: flex; align-items: center; justify-content: center; color: var(--primary-text); }
         .rvp-head h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
         .rvp-head p { color: var(--text-secondary); font-size: .88rem; margin-top: 3px; }
         .rvp-head p i { color: #f59e0b; }
@@ -2121,7 +2123,7 @@ window.claimTrx=async function(raw){
                     <!-- PROFILE PICTURE UPLOAD AREA (AVATAR MODAL) -->
                     <div class="avatar-upload-wrapper" onclick="openAvatarSelection()">
                         <img id="profile-avatar-img" src="" style="display:none; width: 85px; height: 85px; border-radius: 50%; border: 2px solid var(--border-color); box-shadow: var(--shadow-sm); object-fit: cover; margin: 0 auto 10px auto;">
-                        <div id="profile-avatar-icon" style="width: 85px; height: 85px; background: var(--bg-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.8rem; color: var(--primary-color); margin: 0 auto 10px auto; border: 2px solid var(--border-color); box-shadow: var(--shadow-sm);">
+                        <div id="profile-avatar-icon" style="width: 85px; height: 85px; background: var(--bg-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.8rem; color: var(--primary-text); margin: 0 auto 10px auto; border: 2px solid var(--border-color); box-shadow: var(--shadow-sm);">
                             <i class="fa-solid fa-user-astronaut"></i>
                         </div>
                         <div class="avatar-upload-overlay"><i class="fa-solid fa-camera" style="font-size: 1.5rem;"></i></div>
@@ -2156,7 +2158,7 @@ window.claimTrx=async function(raw){
 
                 <div class="profile-settings" style="margin-bottom: 25px;">
                     <div class="setting-row">
-                        <span style="font-weight: 500;"><i class="fa-solid fa-palette" style="color: var(--primary-color); margin-right: 8px;"></i> Theme Appearance</span>
+                        <span style="font-weight: 500;"><i class="fa-solid fa-palette" style="color: var(--primary-text); margin-right: 8px;"></i> Theme Appearance</span>
                         <button id="theme-toggle" class="btn-install" style="width: auto; padding: 6px 15px; font-size: 0.85rem;"><i class="fa-solid fa-moon"></i> Enable</button>
                     </div>
                     <div class="setting-row" style="cursor: pointer;" onclick="openEditProfileModal()">
@@ -2212,7 +2214,7 @@ window.claimTrx=async function(raw){
                 <input type="password" id="password-input" placeholder="Password">
 
                 <button class="btn-primary" id="login-btn">Sign In</button>
-                <p id="toggle-auth" style="text-align: center; margin-top: 15px; font-size: 0.9rem; color: var(--primary-color); cursor: pointer;">Don't have an account? Sign Up</p>
+                <p id="toggle-auth" style="text-align: center; margin-top: 15px; font-size: 0.9rem; color: var(--primary-text); cursor: pointer;">Don't have an account? Sign Up</p>
 
                 <div style="margin: 25px 0; text-align: center; color: var(--text-secondary); font-size: 0.9rem;">OR</div>
 
@@ -2424,7 +2426,7 @@ window.claimTrx=async function(raw){
 
         let appsData = [];
         let currentUser = null;
-        let currentTheme = localStorage.getItem('theme') || 'light';
+        let currentTheme = localStorage.getItem('themeUser') === 'light' ? 'light' : 'dark';
         let isSignUpMode = false;
 
         let currentAppForAction = null;
@@ -2669,6 +2671,7 @@ window.claimTrx=async function(raw){
             currentTheme = currentTheme === 'light' ? 'dark' : 'light';
             DOM.body.setAttribute('data-theme', currentTheme);
             localStorage.setItem('theme', currentTheme);
+            localStorage.setItem('themeUser', currentTheme);
             updateThemeBtn();
         });
 
@@ -2946,7 +2949,7 @@ window.claimTrx=async function(raw){
                 span.style.fontWeight = '500';
                 const ic = document.createElement('i');
                 ic.className = 'fa-solid ' + (it.type === 'link' ? 'fa-link' : 'fa-circle-info');
-                ic.style.cssText = 'color: var(--primary-color); margin-right: 8px;';
+                ic.style.cssText = 'color: var(--primary-text); margin-right: 8px;';
                 span.appendChild(ic);
                 span.appendChild(document.createTextNode(' ' + it.title));
                 const chev = document.createElement('i');
@@ -3364,7 +3367,7 @@ window.claimTrx=async function(raw){
                             </div>
                             <div class="stat-divider"></div>
                             <div class="stat-item">
-                                <span class="stat-value"><i class="fa-solid fa-cloud-arrow-down" style="color:var(--primary-color);"></i> ${app.realDownloadCount || app.downloads || '0'}</span>
+                                <span class="stat-value"><i class="fa-solid fa-cloud-arrow-down" style="color:var(--primary-text);"></i> ${app.realDownloadCount || app.downloads || '0'}</span>
                                 <span class="stat-label">Downloads</span>
                             </div>
                             <div class="stat-divider"></div>
@@ -3941,7 +3944,7 @@ window.claimTrx=async function(raw){
                     transHtml += `
                     <div class="history-item">
                         <div class="history-item-left">
-                            <div style="width:40px;height:40px;border-radius:10px;background:var(--bg-color);display:flex;align-items:center;justify-content:center;color:var(--primary-color);">
+                            <div style="width:40px;height:40px;border-radius:10px;background:var(--bg-color);display:flex;align-items:center;justify-content:center;color:var(--primary-text);">
                                 <i class="fa-solid fa-receipt"></i>
                             </div>
                             <div>
@@ -4461,7 +4464,7 @@ window.claimTrx=async function(raw){
 
         .chip:hover {
             border-color: var(--primary-color);
-            color: var(--primary-color)
+            color: var(--primary-text)
         }
 
         /* 6. Toast */
@@ -4544,7 +4547,7 @@ window.claimTrx=async function(raw){
         }
 
         #av-nav button.on {
-            color: var(--primary-color)
+            color: var(--primary-text)
         }
 
         #av-nav button.on i {
@@ -4837,11 +4840,6 @@ window.claimTrx=async function(raw){
             });
             addEventListener('offline', () => toast('ইন্টারনেট সংযোগ নেই'));
             addEventListener('online', () => toast('আবার অনলাইনে ফিরে এসেছেন'));
-            if (!LS.getItem('theme') && matchMedia('(prefers-color-scheme: dark)').matches) {
-                try {
-                    DOM.themeBtn.click()
-                } catch (e) {}
-            }
 
             /* ---- Sync ---- */
             let last = -1;
@@ -5136,7 +5134,7 @@ window.claimTrx=async function(raw){
 
         #profile-view .profile-tab-btn.active {
             background: var(--surface-color);
-            color: var(--primary-color);
+            color: var(--primary-text);
             box-shadow: var(--shadow-md)
         }
 
@@ -5459,7 +5457,7 @@ window.claimTrx=async function(raw){
             border-radius: 99px;
             border: 1px solid var(--primary-color);
             background: transparent;
-            color: var(--primary-color);
+            color: var(--primary-text);
             font-weight: 700;
             cursor: pointer;
             position: relative;
@@ -5603,7 +5601,7 @@ window.claimTrx=async function(raw){
             font-family: Georgia, serif;
             font-size: 6rem;
             line-height: 1;
-            color: var(--primary-color);
+            color: var(--primary-text);
             opacity: .07;
             pointer-events: none
         }#app-reviews-section .review-avatar,
@@ -5729,7 +5727,7 @@ window.claimTrx=async function(raw){
         .wl-methods div { padding: 22px 10px; font-size: 1.1rem; }
         .wl-opt { display: flex; align-items: center; gap: 14px; padding: 16px; margin-top: 12px; border-radius: 16px; border: 1.5px solid var(--border-color); cursor: pointer; transition: .2s; }
         .wl-opt:hover { border-color: var(--primary-color); transform: translateY(-2px); }
-        .wl-opt > i { font-size: 1.6rem; color: var(--primary-color); width: 34px; text-align: center; }
+        .wl-opt > i { font-size: 1.6rem; color: var(--primary-text); width: 34px; text-align: center; }
         .wl-opt small { display: block; opacity: .7; margin-top: 2px; font-size: .78rem; }
         .wl-numbox { text-align: center; padding: 18px; border-radius: 18px; margin-top: 10px; background: rgba(37, 99, 235, .08); border: 1px dashed var(--primary-color); }
         .wl-amt { font-size: 1.9rem; font-weight: 800; color: #10b981; }
@@ -7022,7 +7020,7 @@ const CSS = `
 .categories-nav{gap:10px;padding:4px 2px 12px;scroll-snap-type:x proximity}
 .categories-nav .cat-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:16px;font-weight:600;scroll-snap-align:start;transition:all .25s}
 .categories-nav .cat-btn i{font-size:.95rem;opacity:.8}
-.categories-nav .cat-btn:not(.active):hover{background:var(--surface-color);color:var(--primary-color);border-color:var(--primary-color)}
+.categories-nav .cat-btn:not(.active):hover{background:var(--surface-color);color:var(--primary-text);border-color:var(--primary-color)}
 .categories-nav .cat-btn.active{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 10px 22px -8px rgba(79,70,229,.6);transform:translateY(-1px)}
 .categories-nav .cat-btn.active i{opacity:1}
 /* premium glow */
@@ -7057,19 +7055,19 @@ const CSS = `
 #push-prompt{display:none!important}
 /* avatar upload tile */
 .av-up{text-align:center;cursor:pointer}
-.av-up b{width:75px;height:75px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:var(--primary-color);border:2px dashed var(--primary-color);background:rgba(37,99,235,.08);transition:all .2s}
+.av-up b{width:75px;height:75px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:1.5rem;color:var(--primary-text);border:2px dashed var(--primary-color);background:rgba(37,99,235,.08);transition:all .2s}
 .av-up:hover b{transform:scale(1.06);background:rgba(37,99,235,.16)}
 .av-up small{display:block;margin-top:5px;font-size:.68rem;color:var(--text-secondary);line-height:1.3}
 /* language */
 .lang-opts{display:grid;gap:10px;margin-top:18px}
 .lang-opts button{padding:14px;border-radius:14px;border:2px solid var(--border-color);background:var(--bg-color);color:var(--text-primary);font-weight:700;font-size:1rem;cursor:pointer;transition:all .2s}
-.lang-opts button.on{border-color:var(--primary-color);background:rgba(37,99,235,.12);color:var(--primary-color)}
+.lang-opts button.on{border-color:var(--primary-color);background:rgba(37,99,235,.12);color:var(--primary-text)}
 .av-lang-switch{display:flex;gap:6px;justify-content:center;margin:0 auto 18px;padding:4px;border-radius:14px;background:var(--bg-color);width:fit-content}
 .av-lang-switch button{border:none;background:transparent;padding:7px 16px;border-radius:10px;font-weight:700;font-size:.82rem;cursor:pointer;color:var(--text-secondary)}
 .av-lang-switch button.on{background:var(--primary-color);color:#fff}
 /* review reply translate */
 .rr-tr-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
-.rr-tr{border:none;background:none;color:var(--primary-color);font-weight:700;font-size:.78rem;cursor:pointer;padding:0;display:inline-flex;gap:6px;align-items:center}
+.rr-tr{border:none;background:none;color:var(--primary-text);font-weight:700;font-size:.78rem;cursor:pointer;padding:0;display:inline-flex;gap:6px;align-items:center}
 .rr-tr:hover{text-decoration:underline}
 /* category buttons (admin-defined sub folders) */
 .pn-seg{display:none!important}
@@ -7767,10 +7765,10 @@ body{color:var(--text-primary)}
 #profile-view .history-item h4,#profile-view .history-item-left h4{color:var(--text-primary)!important}
 #profile-view .history-item p{color:var(--text-secondary)!important}
 #profile-view .profile-tab-btn{color:var(--text-secondary)}
-#profile-view .profile-tab-btn.active{color:var(--primary-color)}
+#profile-view .profile-tab-btn.active{color:var(--primary-text)}
 #profile-view .setting-row button,#profile-view .btn-install{color:#fff}
 #av-nav button{color:var(--text-secondary)}
-#av-nav button.on{color:var(--primary-color)}
+#av-nav button.on{color:var(--primary-text)}
 
 /* ===== MODZ PRO: readability + true dark mode ===== */
 html{background:var(--bg-color);color:var(--text-primary)}
@@ -7782,7 +7780,7 @@ html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::pla
 .dh-bg{opacity:.12!important}
 #details-container .details-info{position:relative;z-index:2}
 #details-container .details-title{color:var(--text-primary)!important;-webkit-text-fill-color:var(--text-primary)!important;text-shadow:none!important;opacity:1!important}
-#details-container .details-dev{color:var(--primary-color)!important;-webkit-text-fill-color:var(--primary-color)!important;opacity:1!important}
+#details-container .details-dev{color:var(--primary-text)!important;-webkit-text-fill-color:var(--primary-color)!important;opacity:1!important}
 #details-container .stat-item{background:var(--surface-color)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 #details-container .stat-value{color:var(--text-primary)!important;-webkit-text-fill-color:var(--text-primary)!important;opacity:1!important}
 #details-container .stat-value i{color:#f59e0b}
@@ -7850,6 +7848,17 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
                 slot: SLOTS.indexOf(b.slot) > -1 ? b.slot : def.slot
             });
         });
+        /* placements: where each banner unit (0,1,2) shows. -1 = off. Old docs (no placements) are converted from banner.slot */
+        c.placements = {};
+        if (d.placements && typeof d.placements === 'object') {
+            Object.keys(d.placements).forEach(function (k) {
+                var v = Number(d.placements[k]);
+                if (/^[\w-]{1,80}$/.test(k) && (v === -1 || (v >= 0 && v <= 2 && v % 1 === 0))) c.placements[k] = v;
+            });
+        } else {
+            var LEG = { 'home-top': 'cat-default-top', 'home-mid': 'cat-default-top', 'home-bottom': 'cat-default-bottom', 'details-top': 'details-top', 'details-mid': 'details-mid', 'details-bottom': 'details-bottom' };
+            c.banners.forEach(function (b, i) { if (b.enabled && LEG[b.slot]) c.placements[LEG[b.slot]] = i; });
+        }
         var s = d.social || {}, p = d.pop || {}, m = d.smart || {};
         c.social = { enabled: s.enabled === undefined ? DEFAULTS.social.enabled : s.enabled === true, src: httpsUrl(s.src === undefined ? DEFAULTS.social.src : s.src), everyMin: num(s.everyMin, DEFAULTS.social.everyMin, 1, 1440) };
         c.pop    = { enabled: p.enabled === undefined ? DEFAULTS.pop.enabled : p.enabled === true,       src: httpsUrl(p.src === undefined ? DEFAULTS.pop.src : p.src),       everyMin: num(p.everyMin, DEFAULTS.pop.everyMin, 1, 1440) };
@@ -7921,8 +7930,10 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
     });
 
     function fill(slot) {
-        var name = slot.dataset.slot;
-        var list = (cfg && cfg.master) ? cfg.banners.filter(function (b) { return b.enabled && b.src && b.key && b.slot === name; }) : [];
+        var name = slot.dataset.home ? resolveHome(slot.dataset.home) : slot.dataset.slot;
+        var unit = (cfg && cfg.master && cfg.placements) ? cfg.placements[name] : -1;
+        var ub = (unit >= 0) ? cfg.banners[unit] : null;
+        var list = (ub && ub.enabled && ub.src && ub.key) ? [ub] : [];
         var sig = list.map(function (b) { return [b.key, b.src, b.width, b.height].join('|'); }).join('#');
         if (slot.dataset.sig === sig) return;
         slot.dataset.sig = sig; slot.textContent = '';
@@ -7937,11 +7948,37 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
         var s = document.createElement('div'); s.className = 'ad-slot'; s.dataset.slot = name; s.hidden = true;
         if (where === 'before') ref.parentNode.insertBefore(s, ref); else ref.parentNode.insertBefore(s, ref.nextSibling);
     }
+    /* the category page (Apps, Games, Panel, … and custom ones): one banner on top, one at the bottom; the slot name follows the open category */
+    function resolveHome(pos) {
+        var a = document.querySelector('.categories-nav .cat-btn.active');
+        var k = a ? String(a.getAttribute('data-category') || '').replace(/[^\w-]/g, '') : '';
+        var key = 'cat-' + k + '-' + pos;
+        return (k && cfg && cfg.placements && cfg.placements[key] !== undefined) ? key : 'cat-default-' + pos;
+    }
     function homeSlots() {
         var h = document.getElementById('home-view'); if (!h || h.querySelector('.ad-slot')) return;
-        mkSlot('home-top', h.querySelector('.categories-nav'), 'before');
-        mkSlot('home-mid', h.querySelector('.filter-bar'), 'before');
+        mkSlot('home-top', h.querySelector('.filter-bar'), 'before');
         mkSlot('home-bottom', h.querySelector('#app-grid'), 'after');
+        var s = h.querySelectorAll('.ad-slot');
+        if (s[0]) s[0].dataset.home = 'top';
+        if (s[1]) s[1].dataset.home = 'bottom';
+    }
+    /* profile, My Order, All ratings: one banner at the top and one at the bottom */
+    function pageSlots() {
+        [['profile-view', 'profile'], ['orders-view', 'orders'], ['reviews-view', 'reviews']].forEach(function (p) {
+            var sec = document.getElementById(p[0]); if (!sec) return;
+            var have = {};
+            Array.prototype.forEach.call(sec.children, function (c) { if (c.classList && c.classList.contains('ad-slot')) have[c.dataset.slot] = c; });
+            if (!have[p[1] + '-top']) {
+                var t = document.createElement('div'); t.className = 'ad-slot'; t.dataset.slot = p[1] + '-top'; t.hidden = true;
+                var back = sec.querySelector(':scope > .btn-back');
+                if (back) back.after(t); else sec.prepend(t);
+            }
+            if (!have[p[1] + '-bottom']) {
+                var b = document.createElement('div'); b.className = 'ad-slot'; b.dataset.slot = p[1] + '-bottom'; b.hidden = true;
+                sec.appendChild(b);
+            }
+        });
     }
     function detailsSlots() {
         var c = document.getElementById('details-container');
@@ -8006,6 +8043,7 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
     }
     var lastFire = 0;
     function tick() {
+        if (cfg) { try { pageSlots(); fillAll(); } catch (e) {} }
         if (!cfg || !cfg.master) return;
         var now = Date.now();
         if ((now - T0) / 1000 < cfg.startDelaySec || now - lastFire < 45000) return;
@@ -8057,7 +8095,7 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
     function setCfg(raw, save) {
         cfg = norm(raw);
         if (save) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(raw || {})); } catch (e) {} }
-        homeSlots(); detailsSlots(); fillAll();
+        homeSlots(); pageSlots(); detailsSlots(); fillAll();
     }
     function listen() {
         var f = window.firestoreDB, db = window.firebaseDb;
@@ -8069,7 +8107,9 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
 
     function start() {
         try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c) setCfg(c, false); } catch (e) {}
-        homeSlots();
+        homeSlots(); pageSlots();
+        var nav = document.querySelector('.categories-nav');
+        if (nav && 'MutationObserver' in window) new MutationObserver(function () { if (cfg) fillAll(); }).observe(nav, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
         var c2 = document.getElementById('details-container');
         if (c2 && 'MutationObserver' in window) new MutationObserver(function () { if (cfg) detailsSlots(); }).observe(c2, { childList: true });
         listen(); hookDownload();
@@ -8080,6 +8120,35 @@ html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
 </script>
 <!-- ===================== /ADS SYSTEM ===================== -->
 
+
+<!-- ===================== CONTRAST FIX: every text readable, dark stays dark ===================== -->
+<style id="contrast-fix">
+/* white text on coloured badges / buttons: colours darkened so the white text is clearly readable */
+.price-badge{background:linear-gradient(135deg,#b45309,#92400e)}
+.pn-price{background:linear-gradient(135deg,#047857,#065f46)}
+.pp-close{background:#c2410c}
+.vbadge{background:#1273c4}
+.hero{background:linear-gradient(135deg,#1d4ed8,#6d28d9)}
+.offer-badge,.details-offer-tag,.pn-off{background:linear-gradient(135deg,#dc2626,#9f1239)}
+.video-card-btn,.video-card-icon{background:linear-gradient(135deg,#dc2626,#b91c1c)}
+#profile-view #logout-btn:hover{background:#dc2626}
+.price-badge .pb-old{opacity:.95}
+.ad-tag{opacity:1}
+/* dark theme: coloured text lightened so it never sinks into the dark background */
+html[data-theme="dark"] .mo-pill.approved{color:#6ee7b7}
+html[data-theme="dark"] .mo-pill.rejected,html[data-theme="dark"] .mo-note.bad{color:#fca5a5}
+html[data-theme="dark"] #profile-view #logout-btn{color:#fca5a5}
+html[data-theme="dark"] .pn-play,html[data-theme="dark"] .fav-x{color:#f87171}
+html[data-theme="dark"] .fav-empty i{color:#f87171;opacity:.9}
+html[data-theme="dark"] .review-action-btn.delete:hover{color:#fca5a5}
+html[data-theme="dark"] .wl-methods div.on[data-m="bkash"]{color:#f9a8d4;border-color:#f472b6}
+html[data-theme="dark"] .stars-container i{color:#8a99b3}
+html[data-theme="dark"] [style*="color:#3b82f6"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #3b82f6"]:not([style*="background"]){color:#93c5fd!important}
+html[data-theme="dark"] [style*="color:#ef4444"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #ef4444"]:not([style*="background"]),html[data-theme="dark"] [style*="color:#dc2626"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #dc2626"]:not([style*="background"]){color:#fca5a5!important}
+html[data-theme="dark"] [style*="color:#8b5cf6"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #8b5cf6"]:not([style*="background"]){color:#c4b5fd!important}
+html[data-theme="dark"] [style*="color:#059669"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #059669"]:not([style*="background"]){color:#34d399!important}
+html[data-theme="dark"] [style*="color:#e2136e"]:not([style*="background"]),html[data-theme="dark"] [style*="color: #e2136e"]:not([style*="background"]){color:#f9a8d4!important}
+</style>
 </body>
 
 </html>
