@@ -36,7 +36,20 @@
       /* ====== আপনাকে শুধু এই দুটো বসাতে হবে ====== */
       window.APP_CONFIG = {
         ONESIGNAL_APP_ID: "184f32d7-0657-44d7-b071-02bea4758d6b",
-        WORKER_URL: "https://muddy-hall-32e3.ronivai09000.workers.dev"
+        WORKER_URL: "https://muddy-hall-32e3.ronivai09000.workers.dev",
+        /* Telegram alerts (deposit / order / download): paste the URL of modz-telegram-worker.js here.
+           While this is empty nothing changes. Once it is set, the old /order alert is switched off so you never get doubles. */
+        TG_WORKER_URL: ""
+      };
+      window.tgReady = function () { return /^https:\/\//.test(String((window.APP_CONFIG || {}).TG_WORKER_URL || '')); };
+      window.tgEvent = async function (kind, id) {
+        try {
+          if (!window.tgReady() || !id) return;
+          const headers = { 'Content-Type': 'application/json' };
+          const u = window.firebaseAuth && window.firebaseAuth.currentUser;
+          if (u && u.getIdToken) headers.Authorization = 'Bearer ' + await u.getIdToken();
+          fetch(String(window.APP_CONFIG.TG_WORKER_URL).replace(/\/+$/, '') + '/event', { method: 'POST', headers, body: JSON.stringify({ kind, id: String(id) }), keepalive: true }).catch(() => {});
+        } catch (e) {}
       };
     </script>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -3520,7 +3533,7 @@ window.claimTrx=async function(raw){
                 });
 
                 // --- ORDER ALERT (via secure Worker, no secret in this file) ---
-                if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) {
+                if (tgReady()) { tgEvent('purchase', transId); } else if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) {
                     fetch(APP_CONFIG.WORKER_URL + '/order', {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -4093,6 +4106,7 @@ window.claimTrx=async function(raw){
                         realDownloadCount: increment(1)
                     });
                 } catch (cErr) { console.warn("Download counter not updated (Firestore rules must allow it):", cErr && cErr.code); }
+          try { tgEvent('download', appId); } catch (tErr) {}
                 if (currentUser) {
                     await setDoc(doc(window.firebaseDb, "users", currentUser.uid, "downloads", appId), {
                         appId,
@@ -6244,8 +6258,8 @@ window.claimTrx=async function(raw){
             try {
                 if (!(await claimTrx(trx))) { alert('এই TrxID আগেই ব্যবহার করা হয়েছে।'); return; }
                 const { doc, setDoc, serverTimestamp } = window.firestoreDB;
-                await setDoc(doc(window.firebaseDb, 'deposits', 'DEP' + Date.now()), { userId: currentUser.uid, userEmail: currentUser.email || '', amount, method: depMethod, senderNumber: sender, trxId: trx, receiverNumber: payNumberFor(currentPayMethod), status: 'pending', timestamp: serverTimestamp() });
-                if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) fetch(APP_CONFIG.WORKER_URL + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: '💰 WALLET DEPOSIT', user: currentUser.email || '', amount, method: depMethod, sender, trxId: trx }) }).catch(() => {});
+                const depId = 'DEP' + Date.now(); await setDoc(doc(window.firebaseDb, 'deposits', depId), { userId: currentUser.uid, userEmail: currentUser.email || '', amount, method: depMethod, senderNumber: sender, trxId: trx, receiverNumber: payNumberFor(currentPayMethod), status: 'pending', timestamp: serverTimestamp() });
+                if (tgReady()) tgEvent('deposit', depId); else if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) fetch(APP_CONFIG.WORKER_URL + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: '💰 WALLET DEPOSIT', user: currentUser.email || '', amount, method: depMethod, sender, trxId: trx }) }).catch(() => {});
                 closeDeposit(); depStack = ['1']; depShow('1');
                 ['wl-amount', 'wl-sender', 'wl-trx'].forEach(i => document.getElementById(i).value = '');
                 alert('✅ ডিপোজিট রিকোয়েস্ট জমা হয়েছে। যাচাইয়ের পর ব্যালেন্সে যুক্ত হবে।');
@@ -6269,14 +6283,15 @@ window.claimTrx=async function(raw){
             if (!confirm(`Pay ${bdt(pricing.finalPrice)} from your wallet for "${app.title}"?`)) return;
             try {
                 const { doc, setDoc, serverTimestamp } = window.firestoreDB;
-                await setDoc(doc(window.firebaseDb, 'transactions', 'TRX' + Date.now()), {
+                const walletTrx = 'TRX' + Date.now(); await setDoc(doc(window.firebaseDb, 'transactions', walletTrx), {
                     userId: currentUser.uid, userEmail: currentUser.email, appId: app.id, appTitle: app.title,
                     category: app.category || '',
                     amount: pricing.finalPrice, originalAmount: pricing.originalPrice, discountAmount: pricing.discountAmount, discountApplied: pricing.discountApplied,
                     appVersion: getAppVersion(app), method: 'wallet', senderNumber: '-', trxId: 'WALLET-' + Date.now().toString(36).toUpperCase(),
                     status: 'approved', timestamp: serverTimestamp()
                 });
-                closeModals();
+                tgEvent('purchase', walletTrx);
+        closeModals();
                 await refreshUserEntitlements();
                 alert('✅ Payment successful! আপনার অ্যাপটি ডাউনলোড হচ্ছে...');
                 downloadAppById(app.id);
@@ -7307,6 +7322,7 @@ function buildNav() {
 }
 function selectCat(k, silent) {
   curCat = k;
+  if (!silent) delete subSel[k];   // opening a category again -> auto-pick the button that has the most files
   $$('.categories-nav .cat-btn').forEach(b => b.classList.toggle('active', b.dataset.category === k));
   const gt = $('#grid-title'); gt.textContent = TITLES[k] || labelOf(k); procNode(gt);
   $('#sort-select').style.display = (k === 'apps' || k === 'games' || k === 'lastorders') ? 'none' : 'block';
@@ -7326,17 +7342,44 @@ function syncLastBtn() {
 const _gu = window.getUpdateBadgeText;
 window.getUpdateBadgeText = function (a, d) { const r = _gu.apply(this, arguments); return r === 'NEW VERSION' ? '' : r; };   // no more "NEW VERSION" badge
 const glow = a => !!a && (a.category === 'premium' || Number(a.price) > 0);   // every premium AND every paid app glows
+/* ---- "Only for Free Fire Max" badge: shown on any file whose button (folder) name contains "Max" ---- */
+M_BN.set('Only for Free Fire Max', 'শুধুমাত্র ফ্রি ফায়ার ম্যাক্সের জন্য');
+const isMaxApp = a => {
+  if (!a || !a.category) return false;
+  const l = subsOf(a.category); if (!l.length) return false;
+  const k = subKeyOf(a, l), b = l.find(s => s.key === k);
+  return !!b && /(^|[^a-z0-9])max([^a-z0-9]|$)|ম্যাক্স/i.test(b.label + ' ' + (b.labelBn || ''));
+};
+const maxTagHTML = '<i class="fa-solid fa-fire"></i> <span>Only for Free Fire Max</span>';
+function putMaxTag(card, a, anchorSel) {
+  const old = card.querySelector('.mx-tag'); if (old) old.remove();
+  if (!isMaxApp(a)) return;
+  const anchor = card.querySelector(anchorSel); if (!anchor) return;
+  const t = mk('div', 'mx-tag', maxTagHTML); anchor.insertAdjacentElement('afterend', t); procNode(t);
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `
+.mx-tag{display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;margin:5px auto 2px;padding:4px 10px;border-radius:999px;font-size:.66rem;font-weight:800;letter-spacing:.2px;line-height:1.25;color:#fff;background:linear-gradient(135deg,#f97316,#ef4444);box-shadow:0 4px 10px rgba(239,68,68,.32);text-align:center}
+.mx-tag i{font-size:.72rem}
+.app-card .mx-tag,.pn-body .mx-tag{display:flex;width:fit-content}
+.mx-banner{display:inline-flex;align-items:center;gap:8px;margin:2px 0 12px;padding:8px 16px;border-radius:14px;font-size:.88rem;font-weight:800;color:#fff;background:linear-gradient(135deg,#f97316,#ef4444);box-shadow:0 6px 16px rgba(239,68,68,.35)}
+.mx-banner i{font-size:1rem}`;
+  document.head.appendChild(st);
+})();
 function afterRender() {
   $$('.app-card[data-id]').forEach(c => {
     const a = appsData.find(x => x.id === c.dataset.id); if (!a) return;
     const p = $('.app-category', c);
     if (p) { const l = tr(labelOf(a.category)); p.textContent = lang === 'bn' ? l : l.toUpperCase(); }
     c.classList.toggle('premium-glow', !!glow(a));
+    putMaxTag(c, a, '.app-category');
   });
   $$('.pn-card').forEach(c => {
     const m = (c.getAttribute('onclick') || '').match(/=>'([^']*)'/);
     const a = m && appsData.find(x => x.id === m[1]);
     c.classList.toggle('premium-glow', !!glow(a));
+    putMaxTag(c, a, '.pn-name');
   });
   $$('.pn-empty p').forEach(x => { x.textContent = 'No apps in this button yet.'; });
   const fv = $('#favorites-view'); if (fv && !fv.classList.contains('hidden')) renderFavs();
@@ -7347,6 +7390,15 @@ const _oad = window.openAppDetails;
 window.openAppDetails = async function () {
   const r = await _oad.apply(this, arguments);
   const k = $('.details-kicker span'); if (k) { const id = k.textContent.trim().toLowerCase(); k.textContent = tr(labelOf(id)) || k.textContent; }
+  try {
+    const el = arguments[0], id = el && el.getAttribute && el.getAttribute('data-id'), app = appsData.find(x => x.id === id);
+    const info = $('#details-container .details-info'), old = $('#details-container .mx-banner'); if (old) old.remove();
+    if (info && isMaxApp(app)) {
+      const b = mk('div', 'mx-banner', maxTagHTML), dev = $('.details-dev', info);
+      if (dev) dev.insertAdjacentElement('afterend', b); else info.prepend(b);
+      procNode(b);
+    }
+  } catch (e) {}
   return r;
 };
 
@@ -7537,7 +7589,12 @@ let subsMap = null; try { subsMap = JSON.parse(LS.get('av_subs') || 'null'); } c
 const subsOf = cat => (subsMap && Object.prototype.hasOwnProperty.call(subsMap, cat) && Array.isArray(subsMap[cat])) ? subsMap[cat] : (DEF_SUBS[cat] || []);
 const subSel = {};
 const subKeyOf = (a, list) => (a && a.panelType && list.some(s => s.key === a.panelType)) ? a.panelType : list[0].key;   // old/unknown -> first button
-const curSub = cat => { const l = subsOf(cat); if (!l.length) return null; return l.some(s => s.key === subSel[cat]) ? subSel[cat] : l[0].key; };
+const bestSub = (cat, l) => {   // the button with the most files (empty ones are skipped; a tie keeps the first one)
+  const inCat = appsData.filter(a => a.category === cat); let best = l[0].key, top = 0;
+  l.forEach(s => { const n = inCat.filter(a => subKeyOf(a, l) === s.key).length; if (n > top) { top = n; best = s.key; } });
+  return best;
+};
+const curSub = cat => { const l = subsOf(cat); if (!l.length) return null; return l.some(s => s.key === subSel[cat]) ? subSel[cat] : bestSub(cat, l); };
 function renderSubBar(cat, searching) {
   const grid = $('#app-grid'); if (!grid) return;
   let bar = $('#sub-bar');
