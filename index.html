@@ -1959,6 +1959,32 @@
         .rvp-head p { color: var(--text-secondary); font-size: .88rem; margin-top: 3px; }
         .rvp-head p i { color: #f59e0b; }
     </style>
+<script>
+/* never show an email or email-like username publicly */
+window.safeName=function(raw,seed){
+  const s=String(raw||'').trim(), parts=s.split(/\s+/);
+  const w=parts.find(p=>!/^(md|mst|mohammad|muhammad|mohammed)\.?$/i.test(p))||'';
+  const ok=/^[\p{L}\p{M}'-]{2,}$/u.test(w) && !/^(user|anonymous|customer)$/i.test(w)
+    && (parts.length>1 || (/^[\p{Lu}\u0980-\u09FF]/u.test(w) && w.length<=9));
+  if(ok) return parts.length>1 && parts.every(p=>/^[\p{L}\p{M}'.-]+$/u.test(p) && !/\.\p{L}/u.test(p)) ? parts.slice(0,3).join(' ') : w.slice(0,14);
+  const L=['Rakib','Sakib','Nayeem','Tanvir','Rifat','Sabbir','Arif','Mehedi','Shuvo','Imran','Fahim','Siam','Nahid','Rasel','Joy','Hridoy'];
+  let h=0; for(const c of (s||String(seed||''))) h=(h*31+c.codePointAt(0))>>>0;
+  return L[h%L.length];
+};
+</script>
+<script>
+/* one TrxID can be used once. If Firestore rules block this check, the admin panel still auto-rejects duplicates */
+window.claimTrx=async function(raw){
+  const id=String(raw).trim().toUpperCase().replace(/[^A-Z0-9]/g,''); if(!id) return true;
+  try{
+    const {doc,getDoc,setDoc}=window.firestoreDB, uid=window.firebaseAuth.currentUser.uid, ref=doc(window.firebaseDb,'usedTrx',id);
+    const snap=await getDoc(ref);
+    if(snap.exists()) return snap.data().userId===uid;
+    await setDoc(ref,{userId:uid,at:Date.now()});
+  }catch(e){ console.warn('TrxID check skipped:',e.code||e.message); }
+  return true;
+};
+</script>
 </head>
 
 <body>
@@ -3374,6 +3400,7 @@
                     setDoc,
                     serverTimestamp
                 } = window.firestoreDB;
+                if (!(await claimTrx(trxId))) { alert('এই TrxID আগেই ব্যবহার করা হয়েছে।'); btn.innerText = 'Try again'; btn.disabled = false; return; }
                 const transId = "TRX" + Date.now();
                 const pricing = getAppPricing(currentAppForAction, currentAppPurchaseState);
                 const amount = pricing.finalPrice;
@@ -3670,7 +3697,7 @@
                 let oldRating = isEdit ? existingRev.data().rating : 0;
 
                 await setDoc(reviewRef, {
-                    userName: userName,
+                    userName: safeName(userName, currentUser.uid),
                     userPhoto: userPhoto,
                     rating: val,
                     text: reviewText,
@@ -6125,6 +6152,7 @@
             if (walletEntries.some(e => e.type === 'dep' && String(e.label).endsWith('· ' + trx))) return alert('এই TrxID দিয়ে আগেই ডিপোজিট রিকোয়েস্ট করা হয়েছে।');
             const btn = document.getElementById('wl-submit'); btn.disabled = true; btn.textContent = 'Submitting...';
             try {
+                if (!(await claimTrx(trx))) { alert('এই TrxID আগেই ব্যবহার করা হয়েছে।'); return; }
                 const { doc, setDoc, serverTimestamp } = window.firestoreDB;
                 await setDoc(doc(window.firebaseDb, 'deposits', 'DEP' + Date.now()), { userId: currentUser.uid, userEmail: currentUser.email || '', amount, method: depMethod, senderNumber: sender, trxId: trx, receiverNumber: payNumberFor(currentPayMethod), status: 'pending', timestamp: serverTimestamp() });
                 if (!String(APP_CONFIG.WORKER_URL).includes('YOUR-WORKER')) fetch(APP_CONFIG.WORKER_URL + '/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: '💰 WALLET DEPOSIT', user: currentUser.email || '', amount, method: depMethod, sender, trxId: trx }) }).catch(() => {});
@@ -6537,7 +6565,7 @@
                         <div class="review-header">
                             ${rev.userPhoto ? `<img src="${esc(rev.userPhoto)}" class="review-avatar">` : `<div class="review-avatar"><i class="fa-solid fa-user"></i></div>`}
                             <div>
-                                <div class="review-name">${esc(rev.userName || 'User')}</div>
+                                <div class="review-name">${esc(safeName(rev.userName))}</div>
                                 <div class="review-date">${new Date(Number(rev.timestamp) || Date.now()).toLocaleDateString()}</div>
                             </div>
                             <div class="review-rating" style="margin-left:auto;">${starsHtml}</div>
@@ -7462,30 +7490,14 @@ let loData = [];
 #lastorders-view .lo-head h2{font-size:1.35rem;font-weight:800;color:var(--text-primary)}
 #lastorders-view .lo-head p{font-size:.85rem;color:var(--text-secondary);margin-top:4px}
 #lo-wrap{display:block;max-width:760px;margin:0 auto;padding:4px 2px 24px}
-#lo-wrap .lo-live{display:flex;align-items:center;justify-content:center;gap:8px;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:14px}
-#lo-wrap .lo-live i{width:8px;height:8px;border-radius:50%;background:#22d3ee;box-shadow:0 0 0 0 rgba(34,211,238,.7);animation:loPing 1.6s infinite}
-@keyframes loPing{70%{box-shadow:0 0 0 9px rgba(34,211,238,0)}100%{box-shadow:0 0 0 0 rgba(34,211,238,0)}}
-.lo-card{position:relative;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;margin-bottom:12px;border-radius:20px;overflow:hidden;background:var(--surface-color,#fff);border:1px solid var(--border-color,#e5e7eb);box-shadow:0 6px 18px rgba(2,6,23,.08);animation:loIn .55s cubic-bezier(.2,.8,.2,1) both}
-.lo-card::before{content:"";position:absolute;left:0;top:14%;bottom:14%;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(#22d3ee,#8b5cf6)}
-.lo-card::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 100% 50%,rgba(34,211,238,.12),transparent 70%);pointer-events:none}
-@keyframes loIn{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
-.lo-av{position:relative;flex:0 0 46px;width:46px;height:46px;border-radius:50%;padding:3px;background:conic-gradient(from 0deg,#22d3ee,#8b5cf6,#22d3ee);animation:loSpin 6s linear infinite}
-@keyframes loSpin{to{transform:rotate(360deg)}}
-.lo-av>*{animation:loSpin 6s linear infinite reverse}
-.lo-av img,.lo-av b{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;object-fit:cover;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;font-size:1.05rem;font-weight:800;border:2px solid var(--surface-color,#fff)}
+.lo-card{display:flex;align-items:center;gap:12px;padding:14px 12px;margin-bottom:11px;border-radius:18px;background:var(--surface-color,#fff);border:1px solid var(--border-color,#e5e7eb);box-shadow:0 4px 14px rgba(15,23,42,.05)}
+.lo-av{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:1.05rem;font-weight:800;box-shadow:0 6px 14px rgba(37,99,235,.25)}
 .lo-mid{flex:1;min-width:0}
-.lo-name{font-weight:800;font-size:.95rem;color:var(--text-primary,#111827);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lo-sub{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:3px;font-size:.74rem;white-space:nowrap;color:var(--text-secondary,#6b7280)}
-.lo-sub>span{flex:0 0 auto;white-space:nowrap}
-.lo-sub>span:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.lo-amt{font-weight:800;color:#22d3ee;text-shadow:0 0 8px rgba(34,211,238,.9),0 0 18px rgba(34,211,238,.55);animation:loGlow 2.2s ease-in-out infinite}
-[data-theme="light"] .lo-amt,:root:not([data-theme="dark"]) .lo-amt{color:#0891b2;text-shadow:0 0 8px rgba(8,145,178,.55),0 0 16px rgba(34,211,238,.45)}
-@keyframes loGlow{50%{text-shadow:0 0 14px rgba(34,211,238,1),0 0 30px rgba(139,92,246,.7);transform:scale(1.06)}}
-.lo-amt{display:inline-block;transform-origin:left center;white-space:nowrap;font-size:.8rem}
-.lo-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;white-space:nowrap;font-weight:700;font-size:.72rem;color:#fff;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 14px rgba(16,185,129,.35)}
-.lo-empty{text-align:center;padding:40px 10px;color:var(--text-secondary,#6b7280)}
-@media (max-width:380px){.lo-pill{padding:6px 9px;font-size:.68rem}.lo-av{flex-basis:42px;width:42px;height:42px}.lo-name{font-size:.9rem}.lo-sub{font-size:.7rem}}
-@media (prefers-reduced-motion:reduce){.lo-card,.lo-av,.lo-av>*,.lo-amt,.lo-live i{animation:none}}`;
+.lo-name{font-weight:800;font-size:.98rem;color:var(--text-primary,#0f172a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lo-sub{margin-top:3px;font-size:.8rem;white-space:nowrap;color:var(--text-secondary,#64748b)}
+.lo-sub b{font-weight:800}
+.lo-pill{flex:0 0 auto;padding:8px 14px;border-radius:999px;font-size:.76rem;font-weight:700;color:#fff;background:#2563eb;box-shadow:0 5px 12px rgba(37,99,235,.28)}
+.lo-empty{text-align:center;padding:40px 10px;color:var(--text-secondary,#6b7280)}`;
   document.head.appendChild(lst);
 })();
 const BN_D = '০১২৩৪৫৬৭৮৯';
@@ -7504,7 +7516,7 @@ function loWrap() {
   let sec = $('#lastorders-view');
   if (!sec) {
     const main = $('#main-content'); if (!main) return null;
-    sec = mk('section', 'view hidden', '<div class="lo-head"><h2>Last Orders</h2><p>Recently completed orders, live.</p></div>');
+    sec = mk('section', 'view hidden', '<div class="lo-head"><h2>Latest Orders</h2></div>');
     sec.id = 'lastorders-view'; main.appendChild(sec);
     if (typeof procNode === 'function') procNode(sec);
   }
@@ -7512,11 +7524,14 @@ function loWrap() {
 }
 function renderLast() {
   const w = loWrap(); if (!w) return;
+  w.style.display = 'block';
   const rows = loData.filter(o => !o.hidden && o.ms).sort((a, b) => b.ms - a.ms).slice(0, 30);
-  w.innerHTML = `<div class="lo-live"><i></i> ${lang === 'bn' ? 'লাইভ' : 'Live'}</div>` + (rows.length ? rows.map(o => {
-    const nm = String(o.name || 'User'), ini = (nm.trim()[0] || 'U').toUpperCase();
-    const av = o.photoUrl ? `<img src="${escA(o.photoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<b>${escA(ini)}</b>'">` : `<b>${escA(ini)}</b>`;
-    return `<div class="lo-card"><div class="lo-av">${av}</div><div class="lo-mid"><div class="lo-name">${escA(nm)}</div><div class="lo-sub"><span>${loAgo(o.ms)}</span><span>·</span><span class="lo-amt">${num(o.amount)} ৳</span></div></div><div class="lo-pill"><i class="fa-solid fa-circle-check"></i> ${lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</div></div>`;
+  w.innerHTML = (rows.length ? rows.map(o => {
+    const nm = safeName(o.name, o.id), ini = (nm.trim()[0] || 'U').toUpperCase();
+    const bd = v => String(v).replace(/\d/g, d => BN_D[d]);
+    const m = Math.max(0, Math.floor((Date.now() - o.ms) / 60000)), h = Math.floor(m / 60);
+    const ago = m < 1 ? 'এইমাত্র' : m < 60 ? bd(m) + ' মিনিট আগে' : h < 24 ? bd(h) + ' ঘন্টা আগে' : bd(Math.floor(h / 24)) + ' দিন আগে';
+    return `<div class="lo-card"><div class="lo-av">${escA(ini)}</div><div class="lo-mid"><div class="lo-name">${escA(nm)}</div><div class="lo-sub">${ago} - <b>${bd(Number(o.amount) || 0)} ৳</b></div></div><div class="lo-pill">Completed</div></div>`;
   }).join('') : `<div class="lo-empty">${lang === 'bn' ? 'এখনো কোনো সম্পন্ন অর্ডার নেই।' : 'No completed orders yet.'}</div>`);
 }
 setInterval(() => { renderLast(); }, 30000);
@@ -7528,7 +7543,7 @@ window.applySorting = function () {
     const sb = $('#sub-bar'); if (sb) { sb.style.display = 'none'; }
     renderLast(); return;
   }
-  if (grid) grid.style.display = ''; if (w) w.style.display = 'none';
+  if (grid) grid.style.display = '';
   return _applyBase.apply(this, arguments);
 };
 loWrap();
