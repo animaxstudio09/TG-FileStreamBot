@@ -7706,6 +7706,262 @@ html[data-theme="dark"] #pay-proceed-btn{background:var(--primary-color)!importa
 html[data-theme="dark"] .wl-add{background:var(--surface-color);color:#a5b4fc}
 </style>
 
+<!-- ===================== ADS SYSTEM (controlled from Admin Panel → Ads & Income) ===================== -->
+<style id="ads-css">
+.ad-slot{margin:20px 0;display:block}
+.ad-slot[hidden]{display:none!important}
+.ad-box{background:var(--surface-color);border:1px solid var(--border-color);border-radius:16px;padding:8px 10px 10px;margin:10px auto 0;text-align:center;box-sizing:border-box;max-width:100%}
+.ad-box:first-child{margin-top:0}
+.ad-tag{font-size:11px;color:var(--text-secondary);margin:0 0 6px;opacity:.75;font-weight:500}
+.ad-fit{position:relative;margin:0 auto;overflow:hidden;border-radius:10px}
+.ad-fit iframe{border:0;display:block;transform-origin:0 0;background:transparent;max-width:none}
+</style>
+<script>
+(function () {
+    'use strict';
+
+    /* ---------- default settings (used until the admin saves his own) ---------- */
+    var DEFAULTS = {
+        master: true,
+        startDelaySec: 8,
+        banners: [
+            { id: 'b1', enabled: true,  key: 'dab9d4229e96ff0caa34ad51b3914fc2', width: 468, height: 60, src: 'https://bellnewyork.org/22/dab9d4229e96ff0caa34ad51b3914fc2', slot: 'home-mid' },
+            { id: 'b2', enabled: true,  key: 'dab9d4229e96ff0caa34ad51b3914fc2', width: 468, height: 60, src: 'https://bellnewyork.org/22/dab9d4229e96ff0caa34ad51b3914fc2', slot: 'details-mid' },
+            { id: 'b3', enabled: false, key: 'dab9d4229e96ff0caa34ad51b3914fc2', width: 468, height: 60, src: 'https://bellnewyork.org/22/dab9d4229e96ff0caa34ad51b3914fc2', slot: 'home-bottom' }
+        ],
+        social: { enabled: true, src: 'https://bellnewyork.org/14/a3876ca7d75776c618827c840962c0c8', everyMin: 10 },
+        pop:    { enabled: true, src: 'https://accountut.com/1/5ac1852d4b2db7da9a7485919491d288', everyMin: 30 },
+        smart:  { enabled: true, url: 'https://ardance.org/4/679e27816d069797d58a72a9274cd2c0', maxPerApp: 1, skipPaid: true }
+    };
+    var SLOTS = ['home-top', 'home-mid', 'home-bottom', 'details-top', 'details-mid', 'details-bottom'];
+    var CACHE_KEY = 'adsCfgCache', K_SOC = 'adsT_social', K_POP = 'adsT_pop', K_SMART = 'adsSmartSeen';
+
+    var cfg = null;                       // null = not known yet (nothing is shown until we know)
+    var T0 = Date.now();
+
+    function httpsUrl(u) { try { var x = new URL(String(u == null ? '' : u).trim()); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; } }
+    function num(v, def, min, max) { v = Number(v); if (!isFinite(v)) v = def; return Math.min(max, Math.max(min, v)); }
+
+    function norm(d) {
+        d = d && typeof d === 'object' ? d : {};
+        var c = { master: d.master !== false, startDelaySec: num(d.startDelaySec, DEFAULTS.startDelaySec, 0, 600), banners: [] };
+        DEFAULTS.banners.forEach(function (def, i) {
+            var b = (Array.isArray(d.banners) && d.banners[i]) || {};
+            c.banners.push({
+                id: def.id,
+                enabled: b.enabled === undefined ? def.enabled : b.enabled === true,
+                key: String(b.key === undefined ? def.key : b.key).replace(/[^\w-]/g, ''),
+                width: Math.round(num(b.width, def.width, 20, 1000)),
+                height: Math.round(num(b.height, def.height, 20, 1000)),
+                src: httpsUrl(b.src === undefined ? def.src : b.src),
+                slot: SLOTS.indexOf(b.slot) > -1 ? b.slot : def.slot
+            });
+        });
+        var s = d.social || {}, p = d.pop || {}, m = d.smart || {};
+        c.social = { enabled: s.enabled === undefined ? DEFAULTS.social.enabled : s.enabled === true, src: httpsUrl(s.src === undefined ? DEFAULTS.social.src : s.src), everyMin: num(s.everyMin, DEFAULTS.social.everyMin, 1, 1440) };
+        c.pop    = { enabled: p.enabled === undefined ? DEFAULTS.pop.enabled : p.enabled === true,       src: httpsUrl(p.src === undefined ? DEFAULTS.pop.src : p.src),       everyMin: num(p.everyMin, DEFAULTS.pop.everyMin, 1, 1440) };
+        c.smart  = { enabled: m.enabled === undefined ? DEFAULTS.smart.enabled : m.enabled === true,     url: httpsUrl(m.url === undefined ? DEFAULTS.smart.url : m.url),     maxPerApp: Math.round(num(m.maxPerApp, DEFAULTS.smart.maxPerApp, 1, 50)), skipPaid: m.skipPaid === undefined ? DEFAULTS.smart.skipPaid : m.skipPaid === true };
+        return c;
+    }
+
+    /* ---------- storage helpers ---------- */
+    function lsGet(k) { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
+
+    /* =====================================================================
+       1) BANNERS — each one lives in an isolated iframe so several can sit
+          on the same page, fit any phone width and never break the layout
+       ===================================================================== */
+    function bannerDoc(b) {
+        var opt = JSON.stringify({ key: b.key, format: 'iframe', height: b.height, width: b.width, params: {} }).replace(/</g, '\\u003c');
+        var S = '<scr' + 'ipt', E = '<\/scr' + 'ipt>';
+        return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style></head><body>' +
+            S + '>atOptions=' + opt + ';' + E +
+            S + ' data-cfasync="false" src="' + b.src + '" onerror="parent.postMessage({adfail:1},\'*\')"></' + 'script>' +
+            '</body></html>';
+    }
+
+    function makeBanner(b) {
+        var box = document.createElement('div'); box.className = 'ad-box';
+        box.style.width = (b.width + 22) + 'px';
+        var tag = document.createElement('div'); tag.className = 'ad-tag'; tag.textContent = 'বিজ্ঞাপন';
+        var fit = document.createElement('div'); fit.className = 'ad-fit';
+        box.appendChild(tag); box.appendChild(fit);
+
+        function scale() {
+            var avail = Math.max(60, (box.parentNode ? box.parentNode.clientWidth : window.innerWidth) - 24);
+            var s = Math.min(1, (avail - 22) / b.width);
+            if (!isFinite(s) || s <= 0) s = 1;
+            box.style.width = Math.min(b.width + 22, avail) + 'px';
+            fit.style.width = Math.round(b.width * s) + 'px';
+            fit.style.height = Math.round(b.height * s) + 'px';
+            var f = fit.firstChild; if (f) f.style.transform = 'scale(' + s + ')';
+        }
+        function load() {
+            if (fit.firstChild) return;
+            var f = document.createElement('iframe');
+            f.width = b.width; f.height = b.height; f.setAttribute('scrolling', 'no'); f.setAttribute('title', 'Advertisement');
+            f.style.width = b.width + 'px'; f.style.height = b.height + 'px';
+            f.srcdoc = bannerDoc(b);
+            fit.appendChild(f); scale();
+        }
+        scale();
+        /* load only when it is about to be seen — page stays fast and ads get real views */
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '300px' });
+            io.observe(box);
+        } else { load(); }
+        if ('ResizeObserver' in window) { new ResizeObserver(scale).observe(document.documentElement); } else { window.addEventListener('resize', scale); }
+        return box;
+    }
+
+    window.addEventListener('message', function (e) {      // ad script blocked / failed → hide the empty box
+        if (!e.data || !e.data.adfail) return;
+        document.querySelectorAll('.ad-box iframe').forEach(function (f) {
+            if (f.contentWindow === e.source) { var bx = f.closest('.ad-box'); if (bx) bx.style.display = 'none'; }
+        });
+    });
+
+    function fill(slot) {
+        var name = slot.dataset.slot;
+        var list = (cfg && cfg.master) ? cfg.banners.filter(function (b) { return b.enabled && b.src && b.key && b.slot === name; }) : [];
+        var sig = list.map(function (b) { return [b.key, b.src, b.width, b.height].join('|'); }).join('#');
+        if (slot.dataset.sig === sig) return;
+        slot.dataset.sig = sig; slot.textContent = '';
+        if (!list.length) { slot.hidden = true; return; }
+        slot.hidden = false;
+        list.forEach(function (b) { slot.appendChild(makeBanner(b)); });
+    }
+    function fillAll() { document.querySelectorAll('.ad-slot').forEach(fill); }
+
+    function mkSlot(name, ref, where) {
+        if (!ref || !ref.parentNode) return;
+        var s = document.createElement('div'); s.className = 'ad-slot'; s.dataset.slot = name; s.hidden = true;
+        if (where === 'before') ref.parentNode.insertBefore(s, ref); else ref.parentNode.insertBefore(s, ref.nextSibling);
+    }
+    function homeSlots() {
+        var h = document.getElementById('home-view'); if (!h || h.querySelector('.ad-slot')) return;
+        mkSlot('home-top', h.querySelector('.categories-nav'), 'before');
+        mkSlot('home-mid', h.querySelector('.filter-bar'), 'before');
+        mkSlot('home-bottom', h.querySelector('#app-grid'), 'after');
+    }
+    function detailsSlots() {
+        var c = document.getElementById('details-container');
+        if (!c || c.querySelector('.ad-slot') || !c.querySelector('.details-header')) return;
+        mkSlot('details-top', c.querySelector('.details-header'), 'after');
+        var about = c.querySelector('.app-description');
+        if (about) mkSlot('details-mid', about, 'after');
+        var end = document.createElement('div'); end.className = 'ad-slot'; end.dataset.slot = 'details-bottom'; end.hidden = true; c.appendChild(end);
+        if (!about) mkSlot('details-mid', c.querySelector('.details-header'), 'after');
+        fillAll();
+    }
+
+    /* =====================================================================
+       2) SOCIAL BAR + POPUNDER — shown by the minute-timer set in admin
+       ===================================================================== */
+    function eligible() {
+        if (document.visibilityState !== 'visible') return false;
+        var h = document.getElementById('home-view'), d = document.getElementById('app-details-view');
+        var onPage = (h && !h.classList.contains('hidden')) || (d && !d.classList.contains('hidden'));
+        if (!onPage) return false;                       // never on login / payment / profile pages
+        var m = document.querySelectorAll('.custom-modal, #wallet-modal, #qr-lightbox');
+        for (var i = 0; i < m.length; i++) { if (getComputedStyle(m[i]).display !== 'none') return false; }   // never over a dialog
+        return true;
+    }
+    function inject(src, tagName) {
+        var old = document.querySelector('script[data-ads="' + tagName + '"]'); if (old) old.remove();
+        var s = document.createElement('script'); s.async = true; s.src = src;
+        s.setAttribute('data-cfasync', 'false'); s.setAttribute('data-ads', tagName);
+        document.body.appendChild(s); return s;
+    }
+    var socNodes = [];
+    function runSocial(src) {
+        socNodes.forEach(function (n) { try { n.remove(); } catch (e) {} }); socNodes = [];
+        var before = new Set(Array.prototype.slice.call(document.body.children));
+        var s = inject(src, 'social');
+        setTimeout(function () {                        // remember what the bar added so the next round starts clean
+            Array.prototype.slice.call(document.body.children).forEach(function (n) {
+                if (before.has(n) || n === s || n.id) return;
+                if (/^(DIV|IFRAME|A|ASIDE|SECTION|SPAN)$/.test(n.tagName)) socNodes.push(n);
+            });
+        }, 6000);
+    }
+    var lastFire = 0;
+    function tick() {
+        if (!cfg || !cfg.master) return;
+        var now = Date.now();
+        if ((now - T0) / 1000 < cfg.startDelaySec || now - lastFire < 45000) return;
+        if (!eligible()) return;
+        var s = cfg.social, p = cfg.pop;
+        if (s.enabled && s.src && now - lsGet(K_SOC) >= s.everyMin * 60000) { lsSet(K_SOC, now); lastFire = now; runSocial(s.src); return; }
+        if (p.enabled && p.src && now - lsGet(K_POP) >= p.everyMin * 60000) { lsSet(K_POP, now); lastFire = now; inject(p.src, 'popunder'); }
+    }
+
+    /* =====================================================================
+       3) SMART LINK — only when a download starts, N times per app (set in admin)
+       ===================================================================== */
+    var pendingSmart = null;
+    function seenMap() { try { return JSON.parse(localStorage.getItem(K_SMART) || '{}') || {}; } catch (e) { return {}; } }
+    function openSmart(url) { var w = null; try { w = window.open(url, '_blank', 'noopener'); } catch (e) {} return !!w; }
+    function afterDownload(appId) {
+        if (!cfg || !cfg.master || !cfg.smart.enabled || !cfg.smart.url || !appId) return;
+        try {
+            var app = (typeof appsData !== 'undefined' && appsData.find) ? appsData.find(function (a) { return a.id === appId; }) : null;
+            if (cfg.smart.skipPaid && app && typeof isPaidApp === 'function' && isPaidApp(app)) return;
+        } catch (e) {}
+        var seen = seenMap();
+        if ((seen[appId] || 0) >= cfg.smart.maxPerApp) return;
+        seen[appId] = (seen[appId] || 0) + 1;
+        try { localStorage.setItem(K_SMART, JSON.stringify(seen)); } catch (e) {}
+        if (!openSmart(cfg.smart.url)) {                 // browser allows just one tab per tap → open it on the next tap
+            pendingSmart = { url: cfg.smart.url, at: Date.now() };
+        }
+    }
+    document.addEventListener('pointerup', function () {
+        if (pendingSmart && Date.now() - pendingSmart.at < 90000) { var u = pendingSmart.url; pendingSmart = null; openSmart(u); }
+        else if (pendingSmart) pendingSmart = null;
+    }, true);
+
+    function hookDownload() {
+        if (typeof window.downloadFile !== 'function' || window.downloadFile.__ads) return setTimeout(hookDownload, 400);
+        var orig = window.downloadFile;
+        window.downloadFile = function (appId) {
+            var r = orig.apply(this, arguments);
+            try { afterDownload(appId); } catch (e) { console.warn('Smart link skipped', e); }
+            return r;
+        };
+        window.downloadFile.__ads = true;
+    }
+
+    /* =====================================================================
+       4) settings/ads  (live — admin changes apply without refreshing)
+       ===================================================================== */
+    function setCfg(raw, save) {
+        cfg = norm(raw);
+        if (save) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(raw || {})); } catch (e) {} }
+        homeSlots(); detailsSlots(); fillAll();
+    }
+    function listen() {
+        var f = window.firestoreDB, db = window.firebaseDb;
+        if (!f || !db) return setTimeout(listen, 300);
+        f.onSnapshot(f.doc(db, 'settings', 'ads'),
+            function (s) { setCfg(s.exists() ? s.data() : null, true); },
+            function (e) { console.warn('Ads settings not available:', e && e.code); if (!cfg) setCfg(null, false); });
+    }
+
+    function start() {
+        try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c) setCfg(c, false); } catch (e) {}
+        homeSlots();
+        var c2 = document.getElementById('details-container');
+        if (c2 && 'MutationObserver' in window) new MutationObserver(function () { if (cfg) detailsSlots(); }).observe(c2, { childList: true });
+        listen(); hookDownload();
+        setInterval(tick, 5000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- ===================== /ADS SYSTEM ===================== -->
+
 </body>
 
 </html>
