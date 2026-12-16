@@ -2330,6 +2330,21 @@ window.claimTrx=async function(raw){
             <div id="mo-keys" class="mo-list" style="display:none;"></div>
         </section>
 
+        <!-- ================= REQUEST AN APP VIEW ================= -->
+        <section id="request-view" class="view hidden">
+            <div class="rq-card">
+                <div class="rq-ic"><i class="fa-solid fa-plus"></i></div>
+                <h2>Request an App</h2>
+                <p class="rq-desc">Can't find the app you need? Tell us and we will upload it.</p>
+                <label class="rq-lbl" for="req-name">App name <span>*</span></label>
+                <input type="text" id="req-name" class="rq-in" placeholder="e.g. Capcut Pro" maxlength="80" autocomplete="off">
+                <label class="rq-lbl" for="req-note">How should it be? <small>(optional)</small></label>
+                <textarea id="req-note" class="rq-in" placeholder="Write the version or mod features you want, in any language" maxlength="500"></textarea>
+                <button type="button" class="btn-primary rq-btn" id="req-submit" onclick="submitAppRequest()"><i class="fa-solid fa-paper-plane"></i> Send Request</button>
+                <div id="req-mine"></div>
+            </div>
+        </section>
+
         <!-- ================= ALL RATINGS VIEW ================= -->
         <section id="reviews-view" class="view hidden">
             <button class="btn-back" type="button" onclick="closeAllReviews()">
@@ -4596,6 +4611,31 @@ window.claimTrx=async function(raw){
             font-size: 1.1rem
         }
 
+
+        /* ===== Request page + centre "+" button ===== */
+        .rq-card { max-width: 520px; margin: 10px auto 90px; padding: 24px 20px; border-radius: 24px; background: var(--surface-color); border: 1px solid var(--border-color); }
+        .rq-ic { width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 8px 22px rgba(99, 102, 241, .4); }
+        .rq-card h2 { text-align: center; margin: 0 0 6px; font-size: 1.35rem; color: var(--text-primary); }
+        .rq-desc { text-align: center; margin: 0 0 18px; font-size: .9rem; color: var(--text-secondary); line-height: 1.5; }
+        .rq-lbl { display: block; margin: 14px 0 6px; font-weight: 700; font-size: .9rem; color: var(--text-primary); }
+        .rq-lbl span { color: #ef4444; }
+        .rq-lbl small { font-weight: 500; opacity: .65; }
+        .rq-in { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-primary); font-size: 1rem; font-family: inherit; outline: none; }
+        .rq-in:focus { border-color: var(--primary-color); }
+        textarea.rq-in { min-height: 110px; resize: vertical; }
+        .rq-btn { width: 100%; margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .rq-btn:disabled { opacity: .6; cursor: not-allowed; }
+        .rq-sub { margin: 24px 0 4px; font-size: 1rem; color: var(--text-primary); }
+        .req-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border-color); font-size: .88rem; color: var(--text-primary); }
+        .req-item small { display: block; opacity: .65; font-size: .74rem; margin-top: 2px; }
+        .req-badge { flex: 0 0 auto; padding: 4px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; background: rgba(245, 158, 11, .15); color: #f59e0b; }
+        .req-badge.done { background: rgba(16, 185, 129, .15); color: #10b981; }
+        .req-badge.no { background: rgba(239, 68, 68, .15); color: #ef4444; }
+        #av-nav button.req-plus { overflow: visible; }
+        #av-nav button.req-plus i { width: 52px; height: 52px; margin-top: -28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed); border: 3px solid var(--bg-color); box-shadow: 0 8px 20px rgba(99, 102, 241, .55); animation: rqPulse 2.4s ease-in-out infinite; }
+        #av-nav button.req-plus.on i { transform: none; }
+        @keyframes rqPulse { 0%, 100% { box-shadow: 0 8px 20px rgba(99, 102, 241, .5); } 50% { box-shadow: 0 8px 28px rgba(124, 58, 237, .85); } }
+
         /* 7. Bottom nav (mobile) */
         #av-nav {
             display: none;
@@ -4708,7 +4748,7 @@ window.claimTrx=async function(raw){
     <nav id="av-nav">
         <button data-n="home" class="on"><i class="fa-solid fa-house"></i>Home</button>
         <button data-n="orders"><i class="fa-solid fa-bag-shopping"></i>My Order</button>
-        <button data-n="fav"><i class="fa-solid fa-heart"></i>Favorites</button>
+        <button data-n="request" class="req-plus" aria-label="Request an App"><i class="fa-solid fa-plus"></i>Request</button>
         <button data-n="profile"><i class="fa-solid fa-user"></i>Profile</button>
     </nav>
 
@@ -6187,32 +6227,10 @@ window.claimTrx=async function(raw){
         </div>
     </div>
 
-    <!-- App request (user asks for an app -> Firestore "appRequests" + Telegram) -->
-    <style>
-        #req-modal { display: none; position: fixed; inset: 0; z-index: 9500; background: rgba(0, 0, 0, .6); align-items: center; justify-content: center; padding: 14px; }
-        #req-modal textarea.wl-in { resize: vertical; min-height: 84px; font-family: inherit; }
-        .req-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border-color); font-size: .86rem; }
-        .req-item small { display: block; opacity: .65; font-size: .72rem; margin-top: 2px; }
-        .req-badge { flex: 0 0 auto; padding: 4px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; background: rgba(245, 158, 11, .15); color: #f59e0b; }
-        .req-badge.done { background: rgba(16, 185, 129, .15); color: #10b981; }
-        .req-badge.no { background: rgba(239, 68, 68, .15); color: #ef4444; }
-    </style>
-    <div id="req-modal" onclick="if(event.target===this)closeAppRequest()">
-        <div class="wl-sheet">
-            <div style="display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Request an App</h3><i class="fa-solid fa-xmark" style="cursor:pointer;font-size:1.3rem;" onclick="closeAppRequest()"></i></div>
-            <p class="wl-q">আপনার কোন অ্যাপ দরকার?</p>
-            <input type="text" id="req-name" class="wl-in" style="margin-top:0;" placeholder="অ্যাপের নাম *" maxlength="80">
-            <input type="text" id="req-link" class="wl-in" placeholder="অ্যাপের লিংক (Play Store / ওয়েবসাইট) — ঐচ্ছিক" maxlength="300">
-            <input type="text" id="req-contact" class="wl-in" placeholder="আপনার WhatsApp / Telegram নম্বর — ঐচ্ছিক" maxlength="60">
-            <textarea id="req-note" class="wl-in" placeholder="কোন ভার্সন / কোন মড ফিচার চান? — ঐচ্ছিক" maxlength="500"></textarea>
-            <div class="wl-note">অ্যাপটি আপলোড হলে হোমপেজে দেখতে পাবেন। রিকোয়েস্টের অবস্থা নিচে দেখা যাবে।</div>
-            <button class="wl-pay wl-go" id="req-submit" onclick="submitAppRequest()">Send Request</button>
-            <div id="req-mine" style="margin-top:6px;"></div>
-        </div>
-    </div>
+    <!-- App request page JS (page itself is #request-view inside <main>) -->
     <script>
         (function () {
-            var STATUS = { pending: ['অপেক্ষায়', ''], uploaded: ['আপলোড হয়েছে', 'done'], done: ['আপলোড হয়েছে', 'done'], approved: ['আপলোড হয়েছে', 'done'], rejected: ['সম্ভব হয়নি', 'no'] };
+            var STATUS = { pending: ['Pending', ''], uploaded: ['Uploaded', 'done'], done: ['Uploaded', 'done'], approved: ['Uploaded', 'done'], rejected: ['Not possible', 'no'] };
             var lastSent = 0;
             function el(id) { return document.getElementById(id); }
             function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -6224,39 +6242,42 @@ window.claimTrx=async function(raw){
                     var snap = await F.getDocs(F.query(F.collection(window.firebaseDb, 'appRequests'), F.where('userId', '==', u.uid)));
                     var rows = []; snap.forEach(function (d) { rows.push(d.data()); });
                     rows.sort(function (x, y) { return ((y.timestamp && y.timestamp.seconds) || 0) - ((x.timestamp && x.timestamp.seconds) || 0); });
-                    box.innerHTML = rows.length ? '<p class="wl-q" style="font-size:.9rem;">আপনার রিকোয়েস্ট</p>' + rows.slice(0, 10).map(function (r) {
+                    box.innerHTML = rows.length ? '<h3 class="rq-sub">My requests</h3>' + rows.slice(0, 15).map(function (r) {
                         var st = STATUS[r.status] || STATUS.pending;
                         return '<div class="req-item"><div><b>' + esc(r.appName) + '</b>' + (r.adminReply ? '<small>' + esc(r.adminReply) + '</small>' : '') + '</div><span class="req-badge ' + st[1] + '">' + st[0] + '</span></div>';
                     }).join('') : '';
                 } catch (e) { box.innerHTML = ''; }
             }
             window.openAppRequest = function () {
-                if (!me()) { alert('রিকোয়েস্ট পাঠাতে আগে লগইন করুন।'); return; }
-                el('req-modal').style.display = 'flex'; loadMine();
+                if (!me()) { alert('Please login to request an app.'); window.switchView('auth'); return; }
+                window.switchView('request'); loadMine();
             };
-            window.closeAppRequest = function () { el('req-modal').style.display = 'none'; };
             window.submitAppRequest = async function () {
-                var u = me(); if (!u) return alert('রিকোয়েস্ট পাঠাতে আগে লগইন করুন।');
-                var name = el('req-name').value.trim(), link = el('req-link').value.trim(), contact = el('req-contact').value.trim(), note = el('req-note').value.trim();
-                if (name.length < 2) return alert('অ্যাপের নাম লিখুন।');
-                if (link && !/^https?:\/\//i.test(link)) return alert('লিংক http:// বা https:// দিয়ে শুরু হতে হবে।');
-                if (Date.now() - lastSent < 30000) return alert('একটু অপেক্ষা করে আবার পাঠান।');
-                var btn = el('req-submit'); btn.disabled = true; btn.textContent = 'Sending...';
+                var u = me(); if (!u) { alert('Please login to request an app.'); window.switchView('auth'); return; }
+                var name = el('req-name').value.trim(), note = el('req-note').value.trim();
+                if (name.length < 2) return alert('Please enter the app name.');
+                if (Date.now() - lastSent < 20000) return alert('Please wait a few seconds before sending another request.');
+                var btn = el('req-submit'); btn.disabled = true; btn.innerHTML = 'Sending...';
                 try {
                     var F = window.firestoreDB, id = 'REQ' + Date.now();
                     await F.setDoc(F.doc(window.firebaseDb, 'appRequests', id), {
                         userId: u.uid, userEmail: u.email || '', userName: u.displayName || '',
-                        appName: name, appLink: link, contact: contact, note: note,
-                        status: 'pending', timestamp: F.serverTimestamp()
+                        appName: name, note: note, status: 'pending', timestamp: F.serverTimestamp()
                     });
                     lastSent = Date.now();
                     try { window.tgEvent('apprequest', id); } catch (e) {}
-                    ['req-name', 'req-link', 'req-contact', 'req-note'].forEach(function (i) { el(i).value = ''; });
-                    alert('✅ রিকোয়েস্ট পাঠানো হয়েছে। অ্যাপ আপলোড হলে জানতে পারবেন।');
+                    el('req-name').value = ''; el('req-note').value = '';
+                    alert('Request sent! We will upload it soon.');
                     loadMine();
-                } catch (e) { console.error(e); alert('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); }
-                btn.disabled = false; btn.textContent = 'Send Request';
+                } catch (e) { console.error(e); alert('Failed to send the request. Please try again.'); }
+                btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send Request';
             };
+            /* center "+" button in the bottom bar (capture, so the other nav handlers never see it) */
+            var nav = el('av-nav');
+            if (nav) nav.addEventListener('click', function (e) {
+                var b = e.target.closest('button');
+                if (b && b.dataset.n === 'request') { e.stopImmediatePropagation(); e.preventDefault(); window.openAppRequest(); }
+            }, true);
         })();
     </script>
 
@@ -7594,7 +7615,7 @@ function buildFavUI() {
   const nav = $('#av-nav');
   if (nav && !nav.querySelector('[data-n="last"]')) {
     const lb = mk('button', '', '<i class="fa-solid fa-clock-rotate-left"></i>Last Orders'); lb.dataset.n = 'last';
-    const ob = nav.querySelector('[data-n="orders"]'); if (ob) ob.after(lb); else nav.appendChild(lb);
+    const ob = nav.querySelector('[data-n="request"]') || nav.querySelector('[data-n="orders"]'); if (ob) ob.after(lb); else nav.appendChild(lb);
     procNode(lb);
   }
   if (nav) nav.addEventListener('click', e => {
