@@ -37,18 +37,87 @@
       window.APP_CONFIG = {
         ONESIGNAL_APP_ID: "184f32d7-0657-44d7-b071-02bea4758d6b",
         WORKER_URL: "https://muddy-hall-32e3.ronivai09000.workers.dev",
-        /* Telegram alerts (deposit / order / download): paste the URL of modz-telegram-worker.js here.
-           While this is empty nothing changes. Once it is set, the old /order alert is switched off so you never get doubles. */
+        /* ===== Telegram alerts (direct) =====
+           TG_BOT_TOKEN + TG_CHAT_ID বসানো থাকলে deposit / order / download / app-request এর মেসেজ সরাসরি আপনার Telegram এ যাবে।
+           পরে Worker এ নিতে চাইলে এই দুটো খালি করে TG_WORKER_URL এ Worker এর URL বসাবেন। */
+        TG_BOT_TOKEN: "8969091717:AAE_G7fxopXWPmShzxilTU-2XvEJHC7kE1U",
+        TG_CHAT_ID: "6438545807",
         TG_WORKER_URL: ""
       };
-      window.tgReady = function () { return /^https:\/\//.test(String((window.APP_CONFIG || {}).TG_WORKER_URL || '')); };
+      window.tgDirect = function () { var c = window.APP_CONFIG || {}; return !!(c.TG_BOT_TOKEN && c.TG_CHAT_ID); };
+      window.tgReady = function () { return window.tgDirect() || /^https:\/\//.test(String((window.APP_CONFIG || {}).TG_WORKER_URL || '')); };
+      window.tgEsc = function (v) { return String(v == null ? '' : v).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+      window.tgSend = function (text) {
+        var c = window.APP_CONFIG || {};
+        return fetch('https://api.telegram.org/bot' + c.TG_BOT_TOKEN + '/sendMessage', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ chat_id: c.TG_CHAT_ID, text: String(text).slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true })
+        }).then(function (r) { if (!r.ok) console.warn('Telegram send failed', r.status); }).catch(function (e) { console.warn('Telegram error', e); });
+      };
+      window.tgNow = function () { try { return new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', hour12: true }); } catch (e) { return new Date().toISOString(); } };
+      window.tgBuild = async function (kind, id) {
+        var F = window.firestoreDB, db = window.firebaseDb, E = window.tgEsc;
+        var u = (window.firebaseAuth && window.firebaseAuth.currentUser) || {};
+        var get = async function (col, did) { try { var sn = await F.getDoc(F.doc(db, col, did)); return sn.exists() ? sn.data() : null; } catch (e) { return null; } };
+        var who = '👤 <b>ইউজার:</b> ' + E(u.displayName || '') + (u.email ? ' (' + E(u.email) + ')' : '');
+        var foot = '\n🕒 ' + window.tgNow();
+        if (kind === 'deposit' || kind === 'withdraw') {
+          var d = await get(kind === 'deposit' ? 'deposits' : 'withdrawals', id) || {};
+          return (kind === 'deposit' ? '💰 <b>নতুন ডিপোজিট রিকোয়েস্ট</b>' : '💸 <b>নতুন উইথড্র রিকোয়েস্ট</b>') + '\n\n' +
+            '👤 <b>ইউজার:</b> ' + E(d.userEmail || u.email || '') + '\n' +
+            '💵 <b>পরিমাণ:</b> ৳' + E(d.amount) + '\n' +
+            '📲 <b>মেথড:</b> ' + E(d.method) + '\n' +
+            '📞 <b>' + (kind === 'deposit' ? 'যে নম্বর থেকে টাকা গেছে:' : 'টাকা পাঠাতে হবে:') + '</b> ' + E(d.senderNumber || d.number || d.accountNumber || '') + '\n' +
+            (d.trxId ? '🧾 <b>TrxID:</b> <code>' + E(d.trxId) + '</code>\n' : '') +
+            (d.receiverNumber ? '🏦 <b>প্রাপক নম্বর:</b> ' + E(d.receiverNumber) + '\n' : '') +
+            '🆔 ' + E(id) + foot;
+        }
+        if (kind === 'purchase') {
+          var t = await get('transactions', id) || {};
+          var wallet = t.method === 'wallet';
+          return '🛒 <b>' + (wallet ? 'অ্যাপ কেনা (Wallet থেকে পেইড)' : 'নতুন অ্যাপ অর্ডার') + '</b>\n\n' +
+            '📱 <b>অ্যাপ:</b> ' + E(t.appTitle) + (t.appVersion ? ' (v' + E(t.appVersion) + ')' : '') + '\n' +
+            '👤 <b>ইউজার:</b> ' + E(t.userEmail || u.email || '') + '\n' +
+            '💵 <b>দাম:</b> ৳' + E(t.amount) + (t.discountApplied && t.originalAmount ? ' (আসল ৳' + E(t.originalAmount) + ')' : '') + '\n' +
+            '📲 <b>মেথড:</b> ' + E(t.method) + '\n' +
+            (wallet ? '✅ <b>স্ট্যাটাস:</b> Wallet থেকে কাটা হয়েছে\n' :
+              '📞 <b>যে নম্বর থেকে টাকা গেছে:</b> ' + E(t.senderNumber) + '\n🧾 <b>TrxID:</b> <code>' + E(t.trxId) + '</code>\n🏦 <b>প্রাপক নম্বর:</b> ' + E(t.receiverNumber) + '\n⏳ <b>স্ট্যাটাস:</b> অ্যাডমিন যাচাইয়ের অপেক্ষায়\n') +
+            '🆔 ' + E(id) + foot;
+        }
+        if (kind === 'download') {
+          var a = await get('apps', id) || {};
+          var paid = Number(a.price) > 0;
+          var count = Number(a.realDownloadCount) || 0;
+          return '📥 <b>অ্যাপ ডাউনলোড</b>\n\n' +
+            '📱 <b>অ্যাপ:</b> ' + E(a.title || id) + (a.version ? ' (v' + E(a.version) + ')' : '') + '\n' +
+            '🏷 <b>ধরন:</b> ' + (paid ? '💎 Premium (৳' + E(a.price) + ')' : '🆓 Free') + '\n' +
+            who + '\n' +
+            '🔢 <b>এই অ্যাপ এ পর্যন্ত মোট ডাউনলোড:</b> ' + count + foot;
+        }
+        if (kind === 'apprequest') {
+          var r = await get('appRequests', id) || {};
+          return '🆕 <b>নতুন অ্যাপ রিকোয়েস্ট</b>\n\n' +
+            '📱 <b>অ্যাপ:</b> ' + E(r.appName) + '\n' +
+            (r.appLink ? '🔗 <b>লিংক:</b> ' + E(r.appLink) + '\n' : '') +
+            (r.note ? '📝 <b>বিবরণ:</b> ' + E(r.note) + '\n' : '') +
+            '👤 <b>ইউজার:</b> ' + E(r.userName || '') + ' (' + E(r.userEmail || u.email || '') + ')\n' +
+            (r.contact ? '📞 <b>যোগাযোগ:</b> ' + E(r.contact) + '\n' : '') +
+            '🆔 ' + E(id) + foot;
+        }
+        return '';
+      };
       window.tgEvent = async function (kind, id) {
         try {
           if (!window.tgReady() || !id) return;
-          const headers = { 'Content-Type': 'application/json' };
-          const u = window.firebaseAuth && window.firebaseAuth.currentUser;
+          if (window.tgDirect()) {                       // সরাসরি Telegram এ
+            var text = await window.tgBuild(kind, String(id));
+            if (text) window.tgSend(text);
+            return;
+          }
+          var headers = { 'Content-Type': 'application/json' };   // Worker মোড (পরে ব্যবহারের জন্য)
+          var u = window.firebaseAuth && window.firebaseAuth.currentUser;
           if (u && u.getIdToken) headers.Authorization = 'Bearer ' + await u.getIdToken();
-          fetch(String(window.APP_CONFIG.TG_WORKER_URL).replace(/\/+$/, '') + '/event', { method: 'POST', headers, body: JSON.stringify({ kind, id: String(id) }), keepalive: true }).catch(() => {});
+          fetch(String(window.APP_CONFIG.TG_WORKER_URL).replace(/\/+$/, '') + '/event', { method: 'POST', headers: headers, body: JSON.stringify({ kind: kind, id: String(id) }), keepalive: true }).catch(function () {});
         } catch (e) {}
       };
     </script>
@@ -2176,6 +2245,10 @@ window.claimTrx=async function(raw){
                     </div>
                     <div class="setting-row" style="cursor: pointer;" onclick="openEditProfileModal()">
                         <span style="font-weight: 500;"><i class="fa-solid fa-user-pen" style="color: var(--text-secondary); margin-right: 8px;"></i> Edit Profile</span>
+                        <i class="fa-solid fa-chevron-right" style="color: var(--text-secondary); font-size: 0.9rem;"></i>
+                    </div>
+                    <div class="setting-row" id="row-app-request" style="cursor: pointer;" onclick="openAppRequest()">
+                        <span style="font-weight: 500;"><i class="fa-solid fa-cloud-arrow-up" style="color: #10b981; margin-right: 8px;"></i> Request an App</span>
                         <i class="fa-solid fa-chevron-right" style="color: var(--text-secondary); font-size: 0.9rem;"></i>
                     </div>
                     <div class="setting-row" id="row-help" style="cursor: pointer; display:none;" onclick="openHelpSupport()">
@@ -6113,6 +6186,79 @@ window.claimTrx=async function(raw){
             </div>
         </div>
     </div>
+
+    <!-- App request (user asks for an app -> Firestore "appRequests" + Telegram) -->
+    <style>
+        #req-modal { display: none; position: fixed; inset: 0; z-index: 9500; background: rgba(0, 0, 0, .6); align-items: center; justify-content: center; padding: 14px; }
+        #req-modal textarea.wl-in { resize: vertical; min-height: 84px; font-family: inherit; }
+        .req-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border-color); font-size: .86rem; }
+        .req-item small { display: block; opacity: .65; font-size: .72rem; margin-top: 2px; }
+        .req-badge { flex: 0 0 auto; padding: 4px 10px; border-radius: 20px; font-size: .72rem; font-weight: 700; background: rgba(245, 158, 11, .15); color: #f59e0b; }
+        .req-badge.done { background: rgba(16, 185, 129, .15); color: #10b981; }
+        .req-badge.no { background: rgba(239, 68, 68, .15); color: #ef4444; }
+    </style>
+    <div id="req-modal" onclick="if(event.target===this)closeAppRequest()">
+        <div class="wl-sheet">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Request an App</h3><i class="fa-solid fa-xmark" style="cursor:pointer;font-size:1.3rem;" onclick="closeAppRequest()"></i></div>
+            <p class="wl-q">আপনার কোন অ্যাপ দরকার?</p>
+            <input type="text" id="req-name" class="wl-in" style="margin-top:0;" placeholder="অ্যাপের নাম *" maxlength="80">
+            <input type="text" id="req-link" class="wl-in" placeholder="অ্যাপের লিংক (Play Store / ওয়েবসাইট) — ঐচ্ছিক" maxlength="300">
+            <input type="text" id="req-contact" class="wl-in" placeholder="আপনার WhatsApp / Telegram নম্বর — ঐচ্ছিক" maxlength="60">
+            <textarea id="req-note" class="wl-in" placeholder="কোন ভার্সন / কোন মড ফিচার চান? — ঐচ্ছিক" maxlength="500"></textarea>
+            <div class="wl-note">অ্যাপটি আপলোড হলে হোমপেজে দেখতে পাবেন। রিকোয়েস্টের অবস্থা নিচে দেখা যাবে।</div>
+            <button class="wl-pay wl-go" id="req-submit" onclick="submitAppRequest()">Send Request</button>
+            <div id="req-mine" style="margin-top:6px;"></div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var STATUS = { pending: ['অপেক্ষায়', ''], uploaded: ['আপলোড হয়েছে', 'done'], done: ['আপলোড হয়েছে', 'done'], approved: ['আপলোড হয়েছে', 'done'], rejected: ['সম্ভব হয়নি', 'no'] };
+            var lastSent = 0;
+            function el(id) { return document.getElementById(id); }
+            function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+            function me() { return window.firebaseAuth && window.firebaseAuth.currentUser; }
+            async function loadMine() {
+                var box = el('req-mine'), u = me(); if (!box || !u) return;
+                try {
+                    var F = window.firestoreDB;
+                    var snap = await F.getDocs(F.query(F.collection(window.firebaseDb, 'appRequests'), F.where('userId', '==', u.uid)));
+                    var rows = []; snap.forEach(function (d) { rows.push(d.data()); });
+                    rows.sort(function (x, y) { return ((y.timestamp && y.timestamp.seconds) || 0) - ((x.timestamp && x.timestamp.seconds) || 0); });
+                    box.innerHTML = rows.length ? '<p class="wl-q" style="font-size:.9rem;">আপনার রিকোয়েস্ট</p>' + rows.slice(0, 10).map(function (r) {
+                        var st = STATUS[r.status] || STATUS.pending;
+                        return '<div class="req-item"><div><b>' + esc(r.appName) + '</b>' + (r.adminReply ? '<small>' + esc(r.adminReply) + '</small>' : '') + '</div><span class="req-badge ' + st[1] + '">' + st[0] + '</span></div>';
+                    }).join('') : '';
+                } catch (e) { box.innerHTML = ''; }
+            }
+            window.openAppRequest = function () {
+                if (!me()) { alert('রিকোয়েস্ট পাঠাতে আগে লগইন করুন।'); return; }
+                el('req-modal').style.display = 'flex'; loadMine();
+            };
+            window.closeAppRequest = function () { el('req-modal').style.display = 'none'; };
+            window.submitAppRequest = async function () {
+                var u = me(); if (!u) return alert('রিকোয়েস্ট পাঠাতে আগে লগইন করুন।');
+                var name = el('req-name').value.trim(), link = el('req-link').value.trim(), contact = el('req-contact').value.trim(), note = el('req-note').value.trim();
+                if (name.length < 2) return alert('অ্যাপের নাম লিখুন।');
+                if (link && !/^https?:\/\//i.test(link)) return alert('লিংক http:// বা https:// দিয়ে শুরু হতে হবে।');
+                if (Date.now() - lastSent < 30000) return alert('একটু অপেক্ষা করে আবার পাঠান।');
+                var btn = el('req-submit'); btn.disabled = true; btn.textContent = 'Sending...';
+                try {
+                    var F = window.firestoreDB, id = 'REQ' + Date.now();
+                    await F.setDoc(F.doc(window.firebaseDb, 'appRequests', id), {
+                        userId: u.uid, userEmail: u.email || '', userName: u.displayName || '',
+                        appName: name, appLink: link, contact: contact, note: note,
+                        status: 'pending', timestamp: F.serverTimestamp()
+                    });
+                    lastSent = Date.now();
+                    try { window.tgEvent('apprequest', id); } catch (e) {}
+                    ['req-name', 'req-link', 'req-contact', 'req-note'].forEach(function (i) { el(i).value = ''; });
+                    alert('✅ রিকোয়েস্ট পাঠানো হয়েছে। অ্যাপ আপলোড হলে জানতে পারবেন।');
+                    loadMine();
+                } catch (e) { console.error(e); alert('রিকোয়েস্ট পাঠানো যায়নি। আবার চেষ্টা করুন।'); }
+                btn.disabled = false; btn.textContent = 'Send Request';
+            };
+        })();
+    </script>
 
     <!-- Notification soft prompt -->
     <div id="push-prompt" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;max-width:420px;margin:0 auto;z-index:9000;background:var(--surface-color,#fff);color:var(--text-primary,#111);border:1px solid var(--border-color,#e5e7eb);border-radius:18px;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.25);">
