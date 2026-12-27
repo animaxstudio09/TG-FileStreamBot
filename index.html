@@ -7662,7 +7662,7 @@ function buildSub() {
     if (!os) {
       const er = window.__osErr;
       console.error('[Notifications] not started. OneSignal init error:', er || '(SDK script not loaded)');
-      alert('Notifications are not available right now. Please try again later.');
+      alert('Notification চালু হয়নি।\n\nকারণ: ' + (er || 'OneSignal SDK লোড হয়নি, অথবা এখনো চালু হচ্ছে'));
       return;
     }
     try {
